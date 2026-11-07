@@ -12,7 +12,8 @@
    rgba(var(--ink-rgb), 0.08) inline and still flip with the theme.
    ════════════════════════════════════════════════════════════ */
 
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
 
   /* ── Backgrounds (base → surface → card → elevated) ─────── */
@@ -209,6 +210,9 @@ h1, h2, h3 {
 ::selection {
   background: rgba(var(--tint-rgb), 0.35);
 }
+
+/* A dark island on a light page (the landing hero): inherited text needs resetting too. */
+[data-theme="dark"]:not(:root) { color: var(--label); }
 
 /* ── Theme change: ease the brightness jump ───────────────── */
 ::view-transition-old(root),
@@ -491,7 +495,8 @@ input[type="range"] { accent-color: var(--tint); }
 /* Increased contrast: stronger separators and labels. */
 @media (prefers-contrast: more) {
   :root,
-  :root[data-theme="light"] {
+  :root[data-theme="light"],
+  [data-theme="dark"] {
     --separator: rgba(var(--ink-rgb), 0.28);
     --separator-strong: rgba(var(--ink-rgb), 0.4);
     --label-secondary: var(--label-body);
