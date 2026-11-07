@@ -276,11 +276,14 @@ export function getMakeFilterList(makeFilter: string) {
   return [makeFilter];
 }
 
-export function getVehicleAnalytics(lead: Pick<LeadRecord, "make" | "model" | "year" | "price" | "miles">) {
+export function getVehicleAnalytics(
+  lead: Pick<LeadRecord, "make" | "model" | "year" | "price" | "miles">,
+  now: Date = new Date()
+) {
   const price = lead.price || 0;
   const make = lead.make || "";
   const model = (lead.model || "").toLowerCase();
-  const age = lead.year ? Math.max(new Date().getFullYear() - lead.year, 0) : 6;
+  const age = lead.year ? Math.max(now.getFullYear() - lead.year, 0) : 6;
   const miles = lead.miles || 0;
   // Makes without a hardcoded segment entry (i.e. all mainstream inventory)
   // get a NEUTRAL default — penalizing every Toyota/Ford/Honda by construction

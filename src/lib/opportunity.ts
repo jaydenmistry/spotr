@@ -204,7 +204,7 @@ export function getOpportunityAssessment(
   buyBox: BuyBoxConfig,
   now: Date = new Date()
 ): OpportunityAssessment {
-  const analytics = getVehicleAnalytics(lead);
+  const analytics = getVehicleAnalytics(lead, now);
   const completeness = getDataCompleteness(lead);
   const listingAgeDays = getListingAgeDays(lead.createdAt, now);
   const buyBoxMatch = matchBuyBox(lead, buyBox);
