@@ -719,6 +719,13 @@ input[type="range"] { accent-color: var(--tint); }
 }
 .card-photo:focus-visible { outline-offset: -3px; }
 
+/* ── Score ring ────────────────────────────────────────────── */
+.score-ring { position: relative; display: grid; place-items: center; flex-shrink: 0; font-weight: 700; color: var(--label); }
+.score-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.score-ring circle { fill: none; stroke-width: 4.5; stroke-linecap: round; }
+.score-ring-value { transition: stroke-dashoffset 700ms var(--ease-out), stroke 300ms ease; }
+.score-ring > span { position: relative; }
+
 /* ── Card photos: a slow zoom on hover ─────────────────────── */
 .card-photo img { transition: transform 700ms var(--ease-out); }
 .opportunity-card:hover .card-photo img,
