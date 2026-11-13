@@ -1,0 +1,168 @@
+/* ── Hero ──────────────────────────────────────────────────── */
+.hero {
+  --hero-h: clamp(640px, 90svh, 940px);
+  position: relative;
+  height: var(--hero-h);
+  overflow: hidden;
+  background: var(--bg-base);
+}
+.hero-inner {
+  position: relative;
+  height: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 72px 20px 130px;
+  display: flex;
+  align-items: center;
+  /* Lets the pointer reach the showroom lights around the copy. */
+  pointer-events: none;
+}
+.hero-copy { max-width: 620px; pointer-events: auto; }
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tint-text);
+  background: rgba(var(--tint-rgb), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--tint-rgb), 0.3);
+}
+.hero-line {
+  display: block;
+  width: fit-content;
+  /* Room for descenders and the last letter, which a gradient fill would clip. */
+  padding: 0 0.06em 0.14em 0;
+  margin-bottom: -0.14em;
+  animation: hero-rise 800ms var(--ease-out) backwards;
+}
+.hero-line + .hero-line { animation-delay: 90ms; }
+.hero-lede {
+  max-width: 540px;
+  margin-top: 24px;
+  font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--label-body);
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+/* Movement only, never opacity: the headline is what the browser times as the main content. */
+@keyframes hero-rise { from { transform: translateY(28px); } }
+
+/* ── Showroom ──────────────────────────────────────────────── */
+.showroom { position: absolute; inset: 0; }
+/* Sized to cover the hero at the photo's own proportions, so the bays below
+   always line up with the windows in the picture. */
+.showroom-stage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: max(100%, calc(var(--hero-h) * 2.6711));
+  aspect-ratio: 3200 / 1198;
+}
+.showroom-photo { display: block; width: 100%; height: 100%; }
+/* Tracks follow the pillars and floors in the photo. */
+.showroom-bays {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 340fr 305fr 310fr 310fr 335fr;
+  grid-template-rows: 143fr 152fr 151fr 153fr;
+}
+.bay { position: relative; }
+.bay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 7, 18, var(--dim, 0.6));
+  transition: opacity 1100ms ease;
+}
+/* Uneven light, like a building where some rooms were left on. */
+.bay:nth-child(3n) { --dim: 0.5; }
+.bay:nth-child(7n + 5) { --dim: 0.4; }
+.bay:nth-child(4n + 1) { --dim: 0.68; }
+.bay:hover::before { opacity: 0.08; transition-duration: 90ms; }
+
+/* The scan: each stop lights up, shows why it was rejected, and goes dark. The
+   last one stays lit. It runs once and is over in about four seconds. */
+.bay[data-scan] { --at: calc(700ms + var(--stop) * 780ms); }
+.bay[data-scan="miss"]::before { animation: bay-visit 1000ms ease var(--at); }
+.bay[data-scan="match"]::before { opacity: 0.04; animation: bay-lock 500ms ease var(--at) backwards; }
+.bay-brackets {
+  --length: 20px;
+  --color: rgba(255, 255, 255, 0.75);
+  position: absolute;
+  inset: 12% 7% 9%;
+  opacity: 0;
+  background:
+    linear-gradient(var(--color) 0 0) 0 0 / var(--length) 2px,
+    linear-gradient(var(--color) 0 0) 0 0 / 2px var(--length),
+    linear-gradient(var(--color) 0 0) 100% 0 / var(--length) 2px,
+    linear-gradient(var(--color) 0 0) 100% 0 / 2px var(--length),
+    linear-gradient(var(--color) 0 0) 0 100% / var(--length) 2px,
+    linear-gradient(var(--color) 0 0) 0 100% / 2px var(--length),
+    linear-gradient(var(--color) 0 0) 100% 100% / var(--length) 2px,
+    linear-gradient(var(--color) 0 0) 100% 100% / 2px var(--length);
+  background-repeat: no-repeat;
+}
+.bay-verdict {
+  position: absolute;
+  left: 7%;
+  top: 12%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  color: #d9d9e3;
+  background: rgba(12, 11, 24, 0.82);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.bay[data-scan="miss"] :is(.bay-brackets, .bay-verdict) { animation: bay-note 1000ms ease var(--at); }
+.bay[data-scan="match"] .bay-brackets { --color: #a89dff; --length: 28px; }
+.bay[data-scan="match"] .bay-verdict { color: #06210d; background: #45e060; box-shadow: 0 6px 24px rgba(50, 215, 75, 0.35); }
+.bay[data-scan="match"] :is(.bay-brackets, .bay-verdict) { opacity: 1; animation: bay-lock-note 520ms var(--spring-bouncy) var(--at) backwards; }
+@keyframes bay-visit { 18%, 68% { opacity: 0.06; } }
+@keyframes bay-lock { from { opacity: 1; } }
+@keyframes bay-note { 18%, 68% { opacity: 1; } }
+@keyframes bay-lock-note { from { opacity: 0; transform: scale(1.12); } }
+
+.showroom-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(9, 9, 12, 0.7), transparent 130px),
+    linear-gradient(to top, #09090c 2%, rgba(9, 9, 12, 0.5) 16%, transparent 36%),
+    linear-gradient(to right, rgba(9, 9, 12, 0.96) 6%, rgba(9, 9, 12, 0.84) 32%, transparent 66%);
+}
+
+@media (max-width: 760px) {
+  .hero { height: auto; }
+  .hero-inner { display: block; height: auto; padding: 0 20px 150px; }
+  .hero-copy { max-width: none; padding-top: min(74vw, 340px); }
+  /* A two-bay crop of the same photo: columns 4 and 5. */
+  .showroom-stage { top: 0; left: 0; width: 100%; aspect-ratio: 1290 / 1198; }
+  .showroom-bays { grid-template-columns: 310fr 335fr; }
+  .bay:not([data-column="4"], [data-column="5"]) { display: none; }
+  .bay-verdict { margin: 6px; padding: 3px 8px 3px 6px; font-size: 11px; }
+  .bay-brackets { --length: 12px; }
+  .bay[data-scan="match"] .bay-brackets { --length: 16px; }
+  .showroom-scrim {
+    background:
+      linear-gradient(to bottom, rgba(9, 9, 12, 0.75), transparent 110px),
+      linear-gradient(to bottom, transparent min(38vw, 180px), #09090c min(84vw, 390px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bay::before, .bay-brackets, .bay-verdict, .hero-line { animation: none !important; }
+}
