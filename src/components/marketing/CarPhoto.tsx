@@ -21,7 +21,6 @@ export function CarPhoto({
     <picture style={{ display: "contents" }}>
       <source type="image/avif" srcSet={photoSrcSet(photo.name, photo.widths, "avif")} sizes={sizes} />
       {/* next/image's optimizer is off site-wide (listing photos come from dealer CDNs), so sizes are prebuilt. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`/photos/${photo.name}-${largest}.webp`}
         srcSet={photoSrcSet(photo.name, photo.widths, "webp")}

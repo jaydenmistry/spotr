@@ -30,7 +30,6 @@ export function Showroom() {
           <source media="(max-width: 760px)" type="image/avif" srcSet={photoSrcSet("showroom-narrow", NARROW, "avif")} sizes="100vw" />
           <source media="(max-width: 760px)" type="image/webp" srcSet={photoSrcSet("showroom-narrow", NARROW, "webp")} sizes="100vw" />
           <source type="image/avif" srcSet={photoSrcSet("showroom", WIDE, "avif")} sizes="max(100vw, 235vh)" />
-          {/* eslint-disable-next-line @next/next/no-img-element -- prebuilt sizes; see CarPhoto */}
           <img className="showroom-photo" src="/photos/showroom-1600.webp" srcSet={photoSrcSet("showroom", WIDE, "webp")} sizes="max(100vw, 235vh)" alt="" fetchPriority="high" />
         </picture>
         <div className="showroom-bays">
