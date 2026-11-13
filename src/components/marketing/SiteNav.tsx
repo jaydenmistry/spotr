@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { motion, useMotionValueEvent, useScroll } from "motion/react";
+import { useEffect, useState } from "react";
 import { SpotrLogo } from "@/components/ui/SpotrLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { spring } from "@/lib/motion";
 
 // Root-relative so the links work from every marketing page, not just "/".
 export const NAV_LINKS = [
@@ -14,25 +12,30 @@ export const NAV_LINKS = [
   { label: "FAQ", href: "/#faq" },
 ];
 
-/** Marketing-site navigation: a full-width bar that tucks into a floating pill on scroll. */
-export function SiteNav() {
-  const { scrollY } = useScroll();
+const FLOAT_AFTER = 24;
+
+/**
+ * Marketing-site navigation: bare text over the top of the page that gathers
+ * into a floating pill once you scroll. `overDark` is for pages that open on a
+ * dark photo: the bar keeps light text there even in the light theme.
+ */
+export function SiteNav({ overDark = false }: { overDark?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
-  useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 24));
+  const [pastHero, setPastHero] = useState(false);
+
+  useEffect(() => {
+    const update = () => {
+      setScrolled(window.scrollY > FLOAT_AFTER);
+      setPastHero(window.scrollY > window.innerHeight * 0.75);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   return (
-    <header className="lp-nav-wrap">
-      <motion.nav
-        aria-label="Primary"
-        className="material lp-nav"
-        animate={{
-          maxWidth: scrolled ? 920 : 1200,
-          marginTop: scrolled ? 10 : 0,
-          borderRadius: scrolled ? 999 : 0,
-        }}
-        transition={spring.smooth}
-        style={{ borderBottom: scrolled ? "none" : "1px solid var(--separator)", boxShadow: scrolled ? "var(--shadow-md)" : "none" }}
-      >
+    <header className="lp-nav-wrap" data-theme={overDark && !pastHero ? "dark" : undefined}>
+      <nav aria-label="Primary" className="lp-nav" data-floating={scrolled}>
         <Link href="/" aria-label="Spotr home" className="pressable" style={{ textDecoration: "none" }}>
           <SpotrLogo size={30} />
         </Link>
@@ -52,8 +55,7 @@ export function SiteNav() {
             Request access
           </Link>
         </div>
-      </motion.nav>
+      </nav>
     </header>
   );
 }
-

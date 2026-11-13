@@ -325,7 +325,7 @@ h1, h2, h3 {
   backdrop-filter: var(--material-blur);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .material, .material-regular { background: var(--bg-surface); }
+  .material, .material-regular, .lp-nav[data-floating="true"] { background: var(--bg-surface); }
 }
 
 /* Scroll-edge effect: a soft fade where content meets floating chrome,
@@ -485,7 +485,7 @@ input[type="range"] { accent-color: var(--tint); }
 
 /* Reduced transparency: frosted layers become solid. */
 @media (prefers-reduced-transparency: reduce) {
-  .material, .material-regular {
+  .material, .material-regular, .lp-nav[data-floating="true"] {
     background: var(--bg-surface) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -781,11 +781,31 @@ input[type="range"] { accent-color: var(--tint); }
 .lp-nav {
   pointer-events: auto;
   width: 100%;
+  max-width: 1200px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  transition:
+    max-width var(--spring-smooth-duration) var(--spring-smooth),
+    margin-top var(--spring-smooth-duration) var(--spring-smooth),
+    padding var(--spring-smooth-duration) var(--spring-smooth),
+    background-color 240ms ease,
+    box-shadow 240ms ease;
+}
+.lp-nav[data-floating="true"] {
+  max-width: 920px;
+  margin-top: 10px;
   padding: 10px 14px 10px 20px;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+  box-shadow: inset 0 0 0 1px var(--separator), var(--shadow-md);
+}
+@media (max-width: 900px) {
+  .lp-nav { padding: 10px 8px; }
 }
 
 .lp-display {
