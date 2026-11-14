@@ -1,0 +1,80 @@
+/* ── How it works ──────────────────────────────────────────── */
+.story { --card-h: 480px; }
+.story-copy > .t-eyebrow { margin-bottom: 14px; color: var(--tint-text); }
+.story-copy > h3 { max-width: 420px; margin-bottom: 14px; color: var(--label); }
+.story-copy > p:last-child { max-width: 430px; font-size: 17px; line-height: 1.55; color: var(--label-secondary); }
+.story-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--separator-strong), var(--shadow-lg);
+}
+/* One deep shadow for the whole deck; the cards on top only need an edge. */
+.story-step:not(:first-child) .story-card { box-shadow: 0 0 0 1px var(--separator-strong), 0 -8px 24px rgba(0, 0, 0, 0.14); }
+
+/* Every card shares column 2 and runs to the last row, so each one can stick
+   while the next slides up and over it. No script involved. */
+@media (min-width: 901px) {
+  .story { display: grid; grid-template-columns: 1fr 1.12fr; grid-template-rows: repeat(4, 78vh); column-gap: 64px; }
+  .story-step { display: contents; }
+  .story-copy { grid-column: 1; grid-row: var(--step); align-self: center; }
+  .story-card {
+    grid-column: 2;
+    grid-row: var(--step) / -1;
+    align-self: start;
+    position: sticky;
+    top: calc(50vh - var(--card-h) / 2 + (var(--step) - 1) * 12px);
+    height: var(--card-h);
+    margin-top: calc(39vh - var(--card-h) / 2);
+  }
+}
+@media (max-width: 900px) {
+  .story-step { display: grid; gap: 24px; padding: 40px 0; }
+  .story-step .story-card { box-shadow: 0 0 0 1px var(--separator-strong), var(--shadow-md) !important; }
+}
+
+.story-card-header { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 6px; color: var(--label); }
+.sample-tag { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--yellow); background: rgba(var(--yellow-rgb), 0.14); }
+
+.story-rows { flex: 1; display: flex; flex-direction: column; padding: 4px 24px 14px; }
+.story-rows > div { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12.5px 0; font-size: 14.5px; border-bottom: 1px solid var(--separator); }
+.story-rows dt { color: var(--label-secondary); }
+.story-rows dt > span { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--tint-text); background: rgba(var(--tint-rgb), 0.12); white-space: nowrap; }
+.story-rows dd { font-weight: 600; color: var(--label); white-space: nowrap; }
+.story-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 24px 24px; }
+.story-chips > span { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+
+.story-thumb { display: block; overflow: hidden; border-radius: 12px; background: #0b0b12; }
+.story-car { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; color: var(--label); }
+.story-meta { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--label-secondary); }
+.story-feed { flex: 1; display: grid; gap: 4px; padding: 6px 14px 16px; }
+.story-feed > div { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 10px; }
+.story-feed .story-thumb { height: 100px; }
+
+.story-photo { position: relative; height: 172px; overflow: hidden; background: #0b0b12; }
+.story-photo img { object-position: 50% 78%; }
+.story-photo > div { position: absolute; inset: auto 0 0; padding: 50px 24px 14px; background: linear-gradient(to top, rgba(8, 7, 14, 0.9), transparent); }
+.story-photo > div > p:last-child { font-size: 13px; color: var(--label-body); }
+.story-photo > .sample-tag { position: absolute; top: 14px; right: 14px; color: #ffd60a; background: rgba(8, 7, 14, 0.7); }
+.story-photo + .story-rows > div { padding: 10px 0; }
+.story-rows > .story-total { padding-top: 13px; border-bottom: 0; }
+.story-total dt { font-weight: 600; color: var(--label); }
+.story-total dd { font-size: 20px; font-weight: 700; color: var(--tint-text); }
+
+.story-board { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px 18px 22px; }
+.story-board > div { padding: 12px 9px 9px; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--stage) 10%, transparent), transparent 120px), rgba(var(--ink-rgb), 0.03); box-shadow: inset 0 0 0 1px var(--separator); }
+.story-board > div > p { margin: 0 4px 10px; font-size: 12.5px; font-weight: 600; color: var(--stage); }
+.story-deal { margin-bottom: 9px; padding: 7px 7px 10px; border-radius: 13px; background: var(--bg-card); box-shadow: inset 0 0 0 1px var(--separator), var(--shadow-sm); }
+.story-deal .story-thumb { height: 84px; margin-bottom: 8px; border-radius: 9px; }
+.story-deal > .story-car { padding: 0 3px; font-size: 13px; white-space: nowrap; }
+.story-deal > .story-meta { padding: 0 3px; margin-top: 1px; font-size: 12px; }
+.story-note { display: inline-block; margin: 7px 3px 0; font-size: 11.5px; font-weight: 600; color: var(--yellow); }
+.story-note[data-late="true"] { color: var(--red); }
+@media (max-width: 480px) {
+  .story-feed > div { grid-template-columns: 104px minmax(0, 1fr) auto; gap: 12px; padding: 8px 4px; }
+  .story-feed .story-thumb { height: 72px; }
+  .story-board { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
+  .story-board > :first-child { display: none; }
+}
