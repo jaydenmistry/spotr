@@ -1,0 +1,46 @@
+/* ── Shared section behavior ───────────────────────────────── */
+.lp-section[id] { scroll-margin-top: 0; }
+
+/* Sections rise as they scroll in. Browsers without scroll timelines just show them. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-reveal { animation: lp-reveal linear both; animation-timeline: view(); animation-range: entry 5% entry 70%; }
+  }
+}
+@keyframes lp-reveal { from { opacity: 0; transform: translateY(36px); } }
+
+/* ── Principles ────────────────────────────────────────────── */
+.principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; padding-top: 96px; }
+.principles > div { padding-top: 24px; border-top: 1px solid var(--separator-strong); }
+.principles svg { color: var(--tint-text); }
+.principles h2 { margin: 18px 0 8px; color: var(--label); }
+.principles p { font-size: 15.5px; line-height: 1.55; color: var(--label-secondary); }
+@media (max-width: 900px) {
+  .principles { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 72px; }
+}
+
+/* ── FAQ ───────────────────────────────────────────────────── */
+.faq { border-bottom: 1px solid var(--separator); }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 4px; list-style: none; cursor: pointer; color: var(--label); }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary > svg { box-sizing: content-box; flex-shrink: 0; padding: 7px; border-radius: 999px; background: var(--fill); transition: transform 280ms var(--ease-out); }
+.faq[open] summary > svg { transform: rotate(180deg); }
+.faq > p { max-width: 680px; padding: 0 4px 24px; font-size: 16px; line-height: 1.6; color: var(--label-secondary); }
+/* Animates open and closed where the browser can size to "auto". */
+@supports (interpolate-size: allow-keywords) {
+  .faq { interpolate-size: allow-keywords; }
+  .faq::details-content { height: 0; overflow: clip; transition: height 320ms var(--ease-out), content-visibility 320ms allow-discrete; }
+  .faq[open]::details-content { height: auto; }
+}
+
+/* ── Closing call to action ────────────────────────────────── */
+.closing { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 460px; border-radius: 36px; background: #050507; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.closing-photo { position: absolute; inset: 0 0 0 auto; width: 70%; -webkit-mask-image: linear-gradient(to right, transparent, #000 42%); mask-image: linear-gradient(to right, transparent, #000 42%); }
+.closing-photo img { object-position: 40% 50%; }
+.closing-copy { position: relative; max-width: 500px; padding: 56px; }
+.closing-copy > p { margin: 18px 0 30px; font-size: 18px; line-height: 1.5; color: var(--label-body); }
+@media (max-width: 900px) {
+  .closing { display: block; min-height: 0; border-radius: 28px; }
+  .closing-photo { position: relative; width: 100%; height: 250px; -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent); mask-image: linear-gradient(to bottom, #000 62%, transparent); }
+  .closing-copy { max-width: none; padding: 4px 24px 32px; }
+}
