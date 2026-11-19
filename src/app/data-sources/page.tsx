@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/marketing/LegalPage";
+import { PHOTO_CREDITS } from "@/lib/photos";
 import { CONTACT_EMAIL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -61,6 +62,20 @@ export default function DataSourcesPage() {
         Product previews on this site use clearly labeled sample data. Sample listings are never mixed into a
         dealership&apos;s workspace.
       </p>
+
+      <h2 id="photos">Photos</h2>
+      <p>
+        The photos on this site are openly licensed, and we&apos;re grateful to the people who took them. They&apos;ve been cropped,
+        color-graded, and in places retouched (a license plate blurred, a sign removed). Our edited versions are shared under the same
+        licenses. None of these cars is for sale here, and no carmaker or dealership shown is affiliated with Spotr.
+      </p>
+      <ul>
+        {PHOTO_CREDITS.map((credit) => (
+          <li key={credit.sourceUrl}>
+            <a href={credit.sourceUrl}>{credit.subject}</a> by {credit.author}, <a href={credit.licenseUrl}>{credit.license}</a>
+          </li>
+        ))}
+      </ul>
 
       <h2>Questions</h2>
       <p>
