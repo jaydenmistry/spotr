@@ -8,6 +8,10 @@ any purpose, without prior written permission from Jayden Mistry.
 Viewing this repository and forking it on GitHub, to the extent the GitHub
 Terms of Service allow, does not grant any of the rights above.
 
+The photographs in public/photos are not covered by the terms above. They belong
+to their photographers and are used under the Creative Commons licenses listed in
+src/lib/photos.ts, which also apply to the edited versions here.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
 FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
