@@ -7,3 +7,5 @@ export const SITE_DESCRIPTION =
 
 /** Public contact address shown on the marketing, legal, and access pages. */
 export const CONTACT_EMAIL = "hello@spotrcars.com";
+
+export const AUTHOR = { name: "Jayden Mistry", url: "https://github.com/jaydenmistry" };

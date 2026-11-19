@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SpotrLogo } from "@/components/ui/SpotrLogo";
-import { CONTACT_EMAIL } from "@/lib/site";
+import { AUTHOR, CONTACT_EMAIL } from "@/lib/site";
 
 const FOOTER_GROUPS = [
   {
@@ -9,6 +9,7 @@ const FOOTER_GROUPS = [
       { label: "How it works", href: "/#how-it-works" },
       { label: "Features", href: "/#product" },
       { label: "FAQ", href: "/#faq" },
+      { label: "Sign in", href: "/login" },
     ],
   },
   {
@@ -24,7 +25,7 @@ const FOOTER_GROUPS = [
     links: [
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
-      { label: "Sign in", href: "/login" },
+      { label: "Photo credits", href: "/data-sources#photos" },
     ],
   },
 ];
@@ -38,6 +39,12 @@ export function SiteFooter() {
             <SpotrLogo size={28} />
             <p style={{ marginTop: 14, maxWidth: 300, fontSize: 14, lineHeight: 1.5, color: "var(--label-secondary)" }}>
               Acquisition intelligence for dealer buying desks.
+            </p>
+            <p style={{ marginTop: 10, fontSize: 14, color: "var(--label-secondary)" }}>
+              Built by{" "}
+              <a href={AUTHOR.url} target="_blank" rel="noopener noreferrer" className="hover-tint" style={{ color: "var(--label)", fontWeight: 600, textDecoration: "none" }}>
+                {AUTHOR.name}
+              </a>
             </p>
           </div>
           {FOOTER_GROUPS.map((group) => (
