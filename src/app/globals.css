@@ -705,6 +705,31 @@ input[type="range"] { accent-color: var(--tint); }
   .switch-input:checked { background: Highlight; }
 }
 
+/* ── Theme switch thumb ────────────────────────────────────── */
+.theme-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #fff;
+  color: #3a3a8c;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transform: translateX(18px);
+  transition: transform var(--spring-bouncy-duration) var(--spring-bouncy);
+}
+.theme-thumb[data-light="true"] { transform: none; color: #a15c00; }
+.theme-thumb > svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: transform var(--spring-smooth-duration) var(--spring-smooth), opacity 160ms ease;
+}
+.theme-thumb[data-light="false"] > .lucide-sun { transform: rotate(-90deg) scale(0.4); opacity: 0; }
+.theme-thumb[data-light="true"] > .lucide-moon { transform: rotate(90deg) scale(0.4); opacity: 0; }
+
 /* Keyboard-selected feed card (j/k): ring while keyboard focus is inside it. */
 .opportunity-card:has(:focus-visible) { border-color: rgba(var(--tint-rgb), 0.85) !important; box-shadow: 0 0 0 4px rgba(var(--tint-rgb), 0.28), var(--shadow-md) !important; }
 

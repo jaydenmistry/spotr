@@ -1,13 +1,12 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
-import { spring } from "@/lib/motion";
 
 /**
- * A two-position switch. The thumb springs across; the icon inside rotates
- * out as the next one rotates in. The new theme reveals from the thumb.
+ * A two-position switch. The thumb springs across while its icon turns into
+ * the next one, all in CSS since this sits on every page. The new theme
+ * reveals from the thumb.
  */
 export function ThemeToggle({ label = true }: { label?: boolean }) {
   const { theme, setTheme } = useTheme();
@@ -52,37 +51,10 @@ export function ThemeToggle({ label = true }: { label?: boolean }) {
           flexShrink: 0,
         }}
       >
-        <motion.span
-          layout
-          transition={spring.bouncy}
-          style={{
-            position: "absolute",
-            top: 2,
-            left: isLight ? 2 : 20,
-            width: 22,
-            height: 22,
-            borderRadius: 999,
-            background: "#fff",
-            boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
-            display: "grid",
-            placeItems: "center",
-            color: isLight ? "#a15c00" : "#3a3a8c",
-            overflow: "hidden",
-          }}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={theme}
-              initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
-              animate={{ rotate: 0, scale: 1, opacity: 1 }}
-              exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
-              transition={spring.snappy}
-              style={{ display: "grid", placeItems: "center" }}
-            >
-              {isLight ? <Sun size={13} strokeWidth={2.5} /> : <Moon size={12} strokeWidth={2.5} />}
-            </motion.span>
-          </AnimatePresence>
-        </motion.span>
+        <span className="theme-thumb" data-light={isLight}>
+          <Sun size={13} strokeWidth={2.5} />
+          <Moon size={12} strokeWidth={2.5} />
+        </span>
       </span>
     </button>
   );
