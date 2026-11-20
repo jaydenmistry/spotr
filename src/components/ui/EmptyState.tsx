@@ -1,8 +1,4 @@
-"use client";
-
-import { motion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
-import { spring } from "@/lib/motion";
 
 /** Centered empty/error state: an icon that settles in, a title, guidance, an action. */
 export function EmptyState({
@@ -19,10 +15,8 @@ export function EmptyState({
   tone?: string;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={spring.smooth}
+    <div
+      className="rise-in"
       style={{
         display: "flex",
         flexDirection: "column",
@@ -35,10 +29,8 @@ export function EmptyState({
         textAlign: "center",
       }}
     >
-      <motion.span
-        initial={{ scale: 0.5, rotate: -12, opacity: 0 }}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        transition={{ ...spring.bouncy, delay: 0.08 }}
+      <span
+        className="pop-in"
         style={{
           width: 56,
           height: 56,
@@ -51,7 +43,7 @@ export function EmptyState({
         }}
       >
         <Icon style={{ width: 26, height: 26 }} />
-      </motion.span>
+      </span>
       <p className="t-headline" style={{ color: "var(--label)" }}>{title}</p>
       {body && (
         <p className="t-subhead" style={{ color: "var(--label-secondary)", maxWidth: 420 }}>
@@ -59,6 +51,6 @@ export function EmptyState({
         </p>
       )}
       {action && <div style={{ marginTop: 8 }}>{action}</div>}
-    </motion.div>
+    </div>
   );
 }
