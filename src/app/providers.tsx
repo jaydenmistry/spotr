@@ -2,19 +2,22 @@
 
 import { SessionProvider } from "next-auth/react";
 import { MotionConfig } from "motion/react";
-import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { spring } from "@/lib/motion";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+/** reducedMotion="user" drops transforms for people who ask for less motion; fades still play. */
+export function MotionSettings({ children }: { children: React.ReactNode }) {
+  return (
+    <MotionConfig reducedMotion="user" transition={spring.smooth}>
+      {children}
+    </MotionConfig>
+  );
+}
+
+/** For the signed-in app and login. Marketing pages skip it, so visitors don't load auth or animation code. */
+export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      <ThemeProvider>
-        {/* reducedMotion="user": transforms are dropped for users who ask for
-            less motion; opacity changes still play as gentle cross-fades. */}
-        <MotionConfig reducedMotion="user" transition={spring.smooth}>
-          {children}
-        </MotionConfig>
-      </ThemeProvider>
+      <MotionSettings>{children}</MotionSettings>
     </SessionProvider>
   );
 }

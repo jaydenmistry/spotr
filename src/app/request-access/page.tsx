@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteNav } from "@/components/marketing/SiteNav";
 import { SiteFooter } from "@/components/marketing/SiteFooter";
+import { MotionSettings } from "../providers";
 import { RequestAccessForm } from "./RequestAccessForm";
 import { CONTACT_EMAIL } from "@/lib/site";
 
@@ -53,7 +54,9 @@ export default function RequestAccessPage() {
               .
             </p>
           </div>
-          <RequestAccessForm />
+          <MotionSettings>
+            <RequestAccessForm />
+          </MotionSettings>
         </div>
       </main>
       <SiteFooter />
