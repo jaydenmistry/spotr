@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FeedPreview } from "./FeedPreview";
+
+const rows = () => within(screen.getByRole("list", { name: /best score first/i })).getAllByRole("button");
+const row = (name: RegExp) => screen.getByRole("button", { name });
+const moveSlider = (label: string, value: number) => fireEvent.change(screen.getByLabelText(label), { target: { value: String(value) } });
+
+describe("FeedPreview", () => {
+  beforeEach(() => render(<FeedPreview />));
+  afterEach(cleanup);
+
+  it("labels the cars as sample data and the values as estimates", () => {
+    expect(screen.getByText("Sample data")).toBeTruthy();
+    expect(screen.getByText(/Spotr estimates, not appraisals/)).toBeTruthy();
+  });
+
+  it("starts on the highest-scoring car", () => {
+    expect(rows()).toHaveLength(5);
+    expect(rows()[0].textContent).toContain("Ferrari 458 Italia");
+    expect(rows()[0].getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("changes recommendations as the gross target moves", () => {
+    expect(row(/McLaren 720S/).textContent).toContain("INVESTIGATE");
+    moveSlider("Target gross", 4000);
+    expect(row(/McLaren 720S/).textContent).toContain("BUY");
+    moveSlider("Target gross", 6000);
+    expect(row(/Porsche 911/).textContent).toContain("INVESTIGATE");
+  });
+
+  it("turns a make's cars into a pass once it's set to Avoid", () => {
+    fireEvent.click(row(/^Ferrari: Opportunistic/));
+    expect(row(/^Ferrari: Avoid/)).toBeTruthy();
+    expect(row(/2013 Ferrari/).textContent).toContain("PASS");
+    expect(rows()[0].textContent).not.toContain("Ferrari");
+  });
+
+  it("keeps showing the car the visitor picked while the ranking changes", () => {
+    fireEvent.click(row(/Toyota Tacoma/));
+    moveSlider("Target gross", 12000);
+    expect(row(/Toyota Tacoma/).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("offers a reset only after something changed, and restores everything", () => {
+    const before = rows().map((item) => item.textContent);
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+    moveSlider("Max mileage", 10000);
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(rows().map((item) => item.textContent)).toEqual(before);
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+});
