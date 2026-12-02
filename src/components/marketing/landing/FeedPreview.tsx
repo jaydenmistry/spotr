@@ -1,13 +1,11 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { motion } from "motion/react";
 import { RotateCcw } from "lucide-react";
 import { CarPhoto } from "@/components/marketing/CarPhoto";
-import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { ScoreRing } from "@/components/ui/ScoreRing";
+import { useFlip } from "@/components/ui/useFlip";
 import type { BuyBoxPriority } from "@/lib/buyBox";
-import { spring } from "@/lib/motion";
 import type { Recommendation } from "@/lib/opportunity";
 import { rankSamples, SAMPLE_BUY_BOX, type RankedSample } from "@/lib/sampleListings";
 import { RECOMMENDATION_COLORS, tone } from "@/lib/ui/colors";
@@ -44,6 +42,7 @@ export function FeedPreview() {
     [targetGross, maxMileage, priorities]
   );
   const selected = ranked.find(({ lead }) => lead.id === pickedId) ?? ranked[0];
+  const listRef = useFlip<HTMLOListElement>(ranked.map(({ lead }) => lead.id).join() + selected.lead.id);
   const changed = targetGross !== START_GROSS || maxMileage !== START_MILES || priorities !== START_PRIORITIES;
 
   const reset = () => {
@@ -88,11 +87,11 @@ export function FeedPreview() {
               </div>
             </fieldset>
 
-            <ol className="preview-list" aria-label="Sample cars, best score first">
+            <ol ref={listRef} className="preview-list" aria-label="Sample cars, best score first">
               {ranked.map((item) => {
                 const active = item.lead.id === selected.lead.id;
                 return (
-                  <motion.li key={item.lead.id} layout transition={spring.layout}>
+                  <li key={item.lead.id} data-flip={item.lead.id}>
                     <button type="button" className="preview-row" aria-pressed={active} onClick={() => setPickedId(item.lead.id)}>
                       <span className="preview-thumb">
                         <CarPhoto photo={item.photo} sizes="96px" alt="" />
@@ -105,16 +104,14 @@ export function FeedPreview() {
                         </span>
                       </span>
                       <RecommendationPill recommendation={item.assessment.recommendation} />
-                      <ScoreRing score={item.assessment.finalOpportunityScore} size={42}>
-                        <AnimatedNumber value={item.assessment.finalOpportunityScore} duration={0.5} />
-                      </ScoreRing>
+                      <ScoreRing score={item.assessment.finalOpportunityScore} size={42} />
                     </button>
                     {active && (
                       <div className="show-compact preview-inline">
                         <Breakdown item={item} />
                       </div>
                     )}
-                  </motion.li>
+                  </li>
                 );
               })}
             </ol>
@@ -209,7 +206,7 @@ function Breakdown({ item: { lead, assessment } }: { item: RankedSample }) {
         <div>
           <dt>Max offer (est.)</dt>
           <dd className="tabular" style={{ color: "var(--tint-text)" }}>
-            <AnimatedNumber value={maxOffer.amount ?? 0} duration={0.5} format={(n) => formatCurrency(Math.round(n / 100) * 100)} />
+            {formatCurrency(maxOffer.amount)}
           </dd>
         </div>
       </dl>
