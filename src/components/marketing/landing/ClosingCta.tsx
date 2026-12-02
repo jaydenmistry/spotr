@@ -5,7 +5,7 @@ import { CAR_PHOTOS } from "@/lib/photos";
 
 export function ClosingCta() {
   return (
-    <section className="lp-section" style={{ paddingBottom: 110 }}>
+    <section className="lp-section closing-section" style={{ paddingBottom: 110 }}>
       <div className="closing" data-theme="dark">
         <div className="closing-photo">
           <CarPhoto photo={CAR_PHOTOS.ferrari} sizes="(max-width: 900px) 100vw, 860px" alt="" />
