@@ -117,6 +117,8 @@ function SourceTag({
   const colors: Record<string, string> = {
     provider: "var(--blue)",
     heuristic: "var(--purple)",
+    setting: "var(--green)",
+    assumption: "var(--yellow)",
     "fixture-assumption": "var(--yellow)",
     unavailable: "var(--label-secondary)",
   };

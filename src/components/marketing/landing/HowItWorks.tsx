@@ -1,6 +1,7 @@
 import { CarPhoto } from "@/components/marketing/CarPhoto";
 import { ScoreRing } from "@/components/ui/ScoreRing";
 import type { BuyBoxPriority } from "@/lib/buyBox";
+import { SOURCE_LABELS, type SourcedValue } from "@/lib/opportunity";
 import { rankSamples, SAMPLE_BUY_BOX, type RankedSample } from "@/lib/sampleListings";
 import { STAGE_COLORS, tone } from "@/lib/ui/colors";
 import { formatCurrency, formatMiles } from "@/lib/vehicleAnalytics";
@@ -133,12 +134,12 @@ function FeedCard() {
 function DossierCard() {
   const { lead, photo, assessment } = byMake("Porsche");
   const { inputs, amount } = assessment.maxOffer;
-  const rows: [string, string, number | null][] = [
-    ["Est. retail, low end", "Estimate", inputs.conservativeRetail.value],
-    ["Reconditioning", "Assumption", inputs.recon.value],
-    ["Transport", "Assumption", inputs.transport.value],
-    ["Uncertainty buffer", "Estimate", inputs.uncertaintyBuffer.value],
-    ["Target gross", "Your setting", inputs.targetGross.value],
+  const rows: [string, SourcedValue][] = [
+    ["Est. retail, low end", inputs.conservativeRetail],
+    ["Reconditioning", inputs.recon],
+    ["Transport", inputs.transport],
+    ["Uncertainty buffer", inputs.uncertaintyBuffer],
+    ["Target gross", inputs.targetGross],
   ];
   return (
     <>
@@ -151,10 +152,10 @@ function DossierCard() {
         <span className="sample-tag">Sample data</span>
       </div>
       <dl className="story-rows">
-        {rows.map(([label, source, value], index) => (
+        {rows.map(([label, { source, value }], index) => (
           <div key={label}>
             <dt>
-              {label} <span>{source}</span>
+              {label} <span>{SOURCE_LABELS[source]}</span>
             </dt>
             <dd className="tabular">
               {index > 0 && "− "}

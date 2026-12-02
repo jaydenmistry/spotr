@@ -4,6 +4,7 @@ import {
   getListingAgeDays,
   getOpportunityAssessment,
   roundEstimate,
+  SOURCE_LABELS,
 } from "./opportunity";
 import { DEFAULT_BUY_BOX, type BuyBoxConfig } from "./buyBox";
 
@@ -213,11 +214,18 @@ describe("recommended max offer", () => {
   it("labels every offer input with a source and note", () => {
     const a = assess(completeLead);
     for (const input of Object.values(a.maxOffer.inputs)) {
-      expect(["provider", "heuristic", "fixture-assumption", "unavailable"]).toContain(input.source);
+      expect(["heuristic", "setting", "assumption", "unavailable"]).toContain(input.source);
       expect(input.note.length).toBeGreaterThan(0);
     }
-    expect(a.maxOffer.inputs.recon.source).toBe("fixture-assumption");
+    expect(a.maxOffer.inputs.recon.source).toBe("assumption");
+    expect(a.maxOffer.inputs.transport.source).toBe("assumption");
     expect(a.maxOffer.inputs.conservativeRetail.source).toBe("heuristic");
+  });
+
+  it("credits the gross target to the buyer's settings, not the data provider", () => {
+    const { targetGross } = assess(completeLead, box({ targetMinGross: 7000 })).maxOffer.inputs;
+    expect(targetGross.value).toBe(7000);
+    expect(SOURCE_LABELS[targetGross.source]).toBe("Your setting");
   });
 });
 

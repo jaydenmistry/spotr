@@ -10,7 +10,7 @@ import { matchBuyBox, type BuyBoxConfig, type BuyBoxMatch } from "./buyBox";
 
 /* ── Source metadata ─────────────────────────────────────────── */
 
-export type ValueSource = "provider" | "heuristic" | "fixture-assumption" | "unavailable";
+export type ValueSource = "provider" | "heuristic" | "setting" | "assumption" | "fixture-assumption" | "unavailable";
 
 export interface SourcedValue {
   value: number | null;
@@ -21,8 +21,10 @@ export interface SourcedValue {
 
 export const SOURCE_LABELS: Record<ValueSource, string> = {
   provider: "Provider data",
-  heuristic: "Spotr heuristic",
-  "fixture-assumption": "Demo assumption",
+  heuristic: "Spotr estimate",
+  setting: "Your setting",
+  assumption: "Assumption",
+  "fixture-assumption": "Demo listing",
   unavailable: "Unavailable",
 };
 
@@ -241,11 +243,11 @@ export function getOpportunityAssessment(
     };
   }
 
-  // Cost assumptions (labeled demo assumptions until real inputs exist).
+  // Cost assumptions, labeled as such until real inputs exist.
   const recon: SourcedValue = asking
     ? {
         value: roundEstimate(Math.max(600, asking * 0.015)),
-        source: "fixture-assumption",
+        source: "assumption",
         note: "Flat assumption: greater of $600 or 1.5% of asking. Replace with an inspection-based estimate.",
       }
     : { value: null, source: "unavailable", note: "Needs an asking price to estimate reconditioning" };
@@ -253,12 +255,12 @@ export function getOpportunityAssessment(
     lead.distanceMiles !== null && lead.distanceMiles !== undefined
       ? {
           value: roundEstimate(Math.min(500, 150 + 2 * lead.distanceMiles)),
-          source: "fixture-assumption",
+          source: "assumption",
           note: `Assumption: $150 + $2/mile for ${Math.round(lead.distanceMiles)} mi, capped at $500.`,
         }
       : {
           value: 350,
-          source: "fixture-assumption",
+          source: "assumption",
           note: "Distance unknown — flat $350 transport assumption.",
         };
 
@@ -418,7 +420,7 @@ export function getOpportunityAssessment(
 
   const targetGrossValue: SourcedValue = {
     value: targetGross,
-    source: "provider",
+    source: "setting",
     note: "Configured buy-box gross target — a planning target based on your settings, not a guarantee.",
   };
   const conservativeRetail: SourcedValue = estimatedRange
@@ -492,7 +494,7 @@ export function getOpportunityAssessment(
         name: def.name,
         description: def.description,
         retail: { value: def.retail, source: "heuristic", note: estimateNote },
-        recon: { value: scenarioRecon, source: "fixture-assumption", note: recon.note },
+        recon: { value: scenarioRecon, source: "assumption", note: recon.note },
         transport,
         allIn: { value: allIn, source: "heuristic", note: "Asking price + recon assumption + transport assumption (buying at asking)." },
         projectedGross: {
