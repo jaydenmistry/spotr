@@ -80,7 +80,7 @@ export function FeedPreview() {
                     className="preview-make pressable"
                     aria-label={`${make}: ${priority}. Change priority`}
                     onClick={() => setPriorities((current) => ({ ...current, [make]: NEXT_PRIORITY[current[make]] }))}
-                    style={{ color: PRIORITY_COLORS[priority], background: tone(PRIORITY_COLORS[priority], 13) }}
+                    style={{ color: PRIORITY_COLORS[priority], background: tone(PRIORITY_COLORS[priority], 8) }}
                   >
                     {make} <span>{priority}</span>
                   </button>
@@ -186,7 +186,7 @@ function Slider({
 function RecommendationPill({ recommendation }: { recommendation: Recommendation }) {
   const color = RECOMMENDATION_COLORS[recommendation];
   return (
-    <span className="preview-pill" style={{ color, background: tone(color, 15) }}>
+    <span className="preview-pill" style={{ color, background: tone(color, 8) }}>
       {recommendation}
     </span>
   );

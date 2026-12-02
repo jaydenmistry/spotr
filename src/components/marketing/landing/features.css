@@ -37,7 +37,7 @@
 :root[data-theme="light"] .tile-keys kbd { box-shadow: inset 0 0 0 1px var(--separator-strong), 0 4px 0 rgba(0, 0, 0, 0.1), 0 10px 22px rgba(0, 0, 0, 0.08); }
 
 .tile-list { list-style: none; display: grid; gap: 8px; }
-.tile-list li { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 500; color: var(--label-body); background: var(--fill); }
+.tile-list li { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 500; color: var(--label-body); background: rgba(var(--ink-rgb), 0.035); }
 .tile-list li > svg { flex-shrink: 0; color: var(--tone, var(--label-secondary)); }
 .tile-list li > span { margin-left: auto; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--tone, var(--label-secondary)); }
 .tile-trail { position: relative; gap: 4px; }
@@ -50,7 +50,7 @@
 .tile-chat span:first-child { align-self: flex-end; border-bottom-right-radius: 6px; color: #fff; background: var(--tint-strong); }
 .tile-chat span:last-child { align-self: flex-start; border-bottom-left-radius: 6px; color: var(--label); background: var(--fill-hover); }
 .tile-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.tile-tags span { padding: 7px 13px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, transparent); }
+.tile-tags span { padding: 7px 13px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--tone); background: color-mix(in srgb, var(--tone) 8%, transparent); }
 
 @media (max-width: 900px) {
   .bento { grid-template-columns: minmax(0, 1fr); }

@@ -95,7 +95,7 @@ function BuyBoxCard() {
       </dl>
       <div className="story-chips">
         {box.makeRules.map(({ make, priority }) => (
-          <span key={make} style={{ color: PRIORITY_COLORS[priority], background: tone(PRIORITY_COLORS[priority], 13) }}>
+          <span key={make} style={{ color: PRIORITY_COLORS[priority], background: tone(PRIORITY_COLORS[priority], 8) }}>
             {make} · {priority}
           </span>
         ))}
