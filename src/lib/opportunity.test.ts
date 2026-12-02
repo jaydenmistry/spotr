@@ -230,10 +230,10 @@ describe("economics scenarios", () => {
     expect(base).toBeLessThan(up);
   });
 
-  it("rounds every scenario money value to estimate precision", () => {
-    const a = assess(completeLead);
+  it("rounds estimates, and leaves the all-in cost as the exact sum of its parts", () => {
+    const a = assess({ ...completeLead, price: 118499 });
     for (const s of a.scenarios) {
-      for (const v of [s.retail, s.recon, s.allIn, s.projectedGross]) {
+      for (const v of [s.retail, s.recon, s.projectedGross]) {
         expect(Math.abs(v.value!) % 50).toBe(0);
       }
     }
@@ -244,6 +244,14 @@ describe("economics scenarios", () => {
   });
 });
 
+      expect(s.allIn.value).toBe(118499 + s.recon.value! + s.transport.value!);
+    }
+  });
+
+  it("shows the same base gross in the scenarios as in the headline", () => {
+    for (const price of [18990, 31500, 54900, 118500, 214900]) {
+      const a = assess({ ...completeLead, price });
+      expect(a.scenarios.find((s) => s.name === "Base")!.projectedGross.value).toBe(a.baseProjectedGross);
 describe("source metadata", () => {
   it("marks real-listing asking price as provider data", () => {
     expect(assess(completeLead).askingPrice.source).toBe("provider");

@@ -485,7 +485,9 @@ export function getOpportunityAssessment(
     ];
     for (const def of scenarioDefs) {
       const scenarioRecon = roundEstimate(recon.value * def.reconFactor);
-      const allIn = roundEstimate(asking + scenarioRecon + transport.value);
+      // A plain sum of figures shown on the same sheet, so it isn't rounded again;
+      // rounding it made this gross disagree with baseProjectedGross.
+      const allIn = asking + scenarioRecon + transport.value;
       scenarios.push({
         name: def.name,
         description: def.description,
