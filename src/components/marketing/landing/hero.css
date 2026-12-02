@@ -110,8 +110,8 @@
 }
 .bay-verdict {
   position: absolute;
-  left: 7%;
-  top: 12%;
+  right: 7%;
+  bottom: 9%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -128,7 +128,7 @@
 }
 .bay[data-scan="miss"] :is(.bay-brackets, .bay-verdict) { animation: bay-note 1000ms ease var(--at); }
 .bay[data-scan="match"] .bay-brackets { --color: #a89dff; --length: 28px; }
-.bay[data-scan="match"] .bay-verdict { color: #06210d; background: #45e060; box-shadow: 0 6px 24px rgba(50, 215, 75, 0.35); }
+.bay[data-scan="match"] .bay-verdict { inset: 12% auto auto 7%; color: #06210d; background: #45e060; box-shadow: 0 6px 24px rgba(50, 215, 75, 0.35); }
 .bay[data-scan="match"] :is(.bay-brackets, .bay-verdict) { opacity: 1; animation: bay-lock-note 520ms var(--spring-bouncy) var(--at) backwards; }
 @keyframes bay-visit { 18%, 68% { opacity: 0.06; } }
 @keyframes bay-lock { from { opacity: 1; } }
@@ -142,7 +142,7 @@
   background:
     linear-gradient(to bottom, rgba(9, 9, 12, 0.7), transparent 130px),
     linear-gradient(to top, #09090c 2%, rgba(9, 9, 12, 0.5) 16%, transparent 36%),
-    linear-gradient(to right, rgba(9, 9, 12, 0.96) 6%, rgba(9, 9, 12, 0.84) 32%, transparent 66%);
+    linear-gradient(to right, rgba(9, 9, 12, 0.96) 6%, rgba(9, 9, 12, 0.88) 36%, rgba(9, 9, 12, 0.6) 47%, transparent 66%);
 }
 
 @media (max-width: 760px) {
