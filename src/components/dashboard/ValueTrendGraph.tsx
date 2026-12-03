@@ -1,57 +1,29 @@
-"use client";
+import { formatSignedPercent } from "@/lib/vehicleAnalytics";
 
-import { formatCompactCurrency } from "@/lib/vehicleAnalytics";
+/** The heuristic never projects more than this in a year, so every card shares one scale. */
+const MAX_CHANGE = 0.18;
+const MIDDLE = 27;
 
-export default function ValueTrendGraph({
-  points,
-  movement,
-  compact = false,
-}: {
-  points: number[];
-  movement: "Appreciating" | "Depreciating";
-  compact?: boolean;
-}) {
-  const safePoints = points.length > 1 ? points : [100000, 102000];
-  const min = Math.min(...safePoints);
-  const max = Math.max(...safePoints);
-  const range = max - min || 1;
-  const width = 240;
-  const height = compact ? 54 : 120;
-  const padding = compact ? 6 : 14;
-  const color = movement === "Appreciating" ? "var(--green)" : "var(--orange)";
-
-  const coordinates = safePoints.map((point, index) => {
-    const x = padding + (index / (safePoints.length - 1)) * (width - padding * 2);
-    const y = height - padding - ((point - min) / range) * (height - padding * 2);
-    return { x, y };
-  });
-
-  const path = coordinates
-    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
-    .join(" ");
-  const fillPath = `${path} L ${width - padding} ${height - padding} L ${padding} ${height - padding} Z`;
+/**
+ * Spotr's 12-month projection. It's a straight line because the projection is
+ * a single percentage; the dashed line is today's asking price, and a steeper
+ * line always means a bigger change.
+ */
+export default function ValueTrendGraph({ changePercent }: { changePercent: number }) {
+  const color = changePercent >= 0 ? "var(--green)" : "var(--orange)";
+  const end = MIDDLE - Math.max(-1, Math.min(changePercent / MAX_CHANGE, 1)) * 21;
 
   return (
-    <div style={{ width: "100%", height: compact ? 56 : undefined }}>
-      {!compact && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, fontSize: 12, fontWeight: 500, color: "var(--label-secondary)" }}>
-          <span>{formatCompactCurrency(min)}</span>
-          <span>12 mo projection</span>
-          <span>{formatCompactCurrency(max)}</span>
-        </div>
-      )}
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        style={{ width: "100%", height: "100%", overflow: "visible" }}
-        role="img"
-        aria-label={`Spotr projected value trend (estimate): ${movement}`}
-      >
-        <path d={fillPath} fill={color} opacity="0.12" />
-        <path d={path} pathLength={1} className="draw-line" fill="none" stroke={color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={compact ? 3 : 4} />
-        {coordinates.map((point) => (
-          <circle key={`${point.x}-${point.y}`} cx={point.x} cy={point.y} r={compact ? 2.4 : 3.5} fill="var(--bg-card)" stroke={color} strokeWidth="2" />
-        ))}
-      </svg>
-    </div>
+    <svg
+      viewBox="0 0 240 54"
+      style={{ display: "block", width: "100%" }}
+      role="img"
+      aria-label={`Spotr 12-month projection (estimate): ${formatSignedPercent(changePercent)}`}
+    >
+      <line x1="6" y1={MIDDLE} x2="234" y2={MIDDLE} stroke="var(--separator-strong)" strokeWidth="1.5" strokeDasharray="4 5" />
+      <path d={`M 6 ${MIDDLE} L 234 ${end} L 234 ${MIDDLE} Z`} fill={color} opacity="0.12" />
+      <path d={`M 6 ${MIDDLE} L 234 ${end}`} pathLength={1} className="draw-line" fill="none" stroke={color} strokeLinecap="round" strokeWidth="3" />
+      <circle cx="234" cy={end} r="3.5" fill="var(--bg-card)" stroke={color} strokeWidth="2" />
+    </svg>
   );
 }

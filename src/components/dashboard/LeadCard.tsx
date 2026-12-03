@@ -321,7 +321,7 @@ export default function LeadCard({
             </span>
           </div>
 
-          <ValueTrendGraph points={analytics.graphPoints} movement={analytics.movement} compact />
+          <ValueTrendGraph changePercent={analytics.projectedChangePercent} />
 
           <div
             style={{
