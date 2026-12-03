@@ -284,7 +284,6 @@ export function getVehicleAnalytics(
   const make = lead.make || "";
   const model = (lead.model || "").toLowerCase();
   const age = lead.year ? Math.max(now.getFullYear() - lead.year, 0) : 6;
-  const miles = lead.miles || 0;
   // Makes without a hardcoded segment entry (i.e. all mainstream inventory)
   // get a NEUTRAL default — penalizing every Toyota/Ford/Honda by construction
   // would bias recommendations toward exotics for no data-backed reason.
@@ -302,7 +301,6 @@ export function getVehicleAnalytics(
   const desirabilityPremium = Math.max(Math.min(projectedChangePercent * 0.55, 0.1), -0.08);
   const estimatedMarketValue = price ? Math.round(price * (1 + desirabilityPremium)) : 0;
   const projectedChangeDollars = price ? Math.round(price * projectedChangePercent) : 0;
-  const projectedTwelveMonthValue = price + projectedChangeDollars;
   const movement: "Appreciating" | "Depreciating" =
     projectedChangeDollars >= 0 ? "Appreciating" : "Depreciating";
   const fairValueSpread = price ? estimatedMarketValue - price : 0;
@@ -315,54 +313,13 @@ export function getVehicleAnalytics(
       : fairValueSpreadPercent < -0.05
       ? "Overpriced"
       : "Market price";
-  const downsideRisk =
-    projectedChangePercent >= 0.04 && fairValueSpreadPercent >= 0.03
-      ? "low"
-      : projectedChangePercent < -0.06 || fairValueSpreadPercent < -0.05
-      ? "high"
-      : "medium";
-  const signalAction =
-    projectedChangePercent >= 0.04 && fairValueSpreadPercent >= 0.02
-      ? "BUY WATCH"
-      : projectedChangePercent <= -0.05 || fairValueSpreadPercent < -0.04
-      ? "SELL WATCH"
-      : "HOLD";
-  const signalLabel =
-    projectedChangePercent >= 0.04
-      ? "APPRECIATING"
-      : projectedChangePercent <= -0.04
-      ? "DEPRECIATING"
-      : "STABLE";
-  const compCount = Math.max(5, Math.min(42, Math.round(14 + Math.abs(projectedChangePercent) * 95 + (price > 180000 ? 4 : 0))));
-  const bestMonth = ["January", "February", "March", "April", "May", "June"][Math.abs((lead.year || 2020) + make.length) % 6];
-  const demandScore = Math.max(
-    52,
-    Math.min(98, Math.round(72 + projectedChangePercent * 140 + (miles < 25000 ? 7 : 0) - (age <= 2 ? 3 : 0)))
-  );
-  const confidence = Math.max(58, Math.min(94, Math.round(82 - Math.abs(projectedChangePercent) * 35)));
-  const graphPoints = Array.from({ length: 8 }, (_, index) => {
-    const progress = index / 7;
-    const wave = Math.sin(index * 1.7 + (make.length % 5)) * 0.008;
-    return Math.max(1, Math.round((price || 100000) * (1 + projectedChangePercent * progress + wave)));
-  });
-
   return {
     estimatedMarketValue,
-    projectedTwelveMonthValue,
     projectedChangeDollars,
     projectedChangePercent,
     fairValueSpread,
-    fairValueSpreadPercent,
     dealScore,
-    downsideRisk,
-    signalAction,
-    signalLabel,
-    compCount,
-    bestMonth,
     movement,
-    demandScore,
-    confidence,
-    graphPoints,
   };
 }
 
