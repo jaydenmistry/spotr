@@ -15,6 +15,7 @@ import {
 } from "@/lib/vehicleAnalytics";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
 import { isTerminalStage } from "@/lib/stages";
+import { roundEstimate } from "@/lib/opportunity";
 import { getFollowUpStatus } from "@/lib/followUp";
 
 export default function LeadCard({
@@ -288,7 +289,7 @@ export default function LeadCard({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ fontSize: 11, color: "var(--label-secondary)" }}>Spotr est. value</span>
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--label)" }}>
-                {formatCurrency(analytics.estimatedMarketValue)}
+                {formatCurrency(roundEstimate(analytics.estimatedMarketValue))}
               </span>
             </div>
             <p
@@ -299,7 +300,7 @@ export default function LeadCard({
                 color: analytics.fairValueSpread >= 0 ? "var(--green)" : "var(--tint-text)",
               }}
             >
-              {formatSignedCurrency(analytics.fairValueSpread)} vs asking · heuristic
+              {formatSignedCurrency(roundEstimate(analytics.fairValueSpread))} vs asking · heuristic
             </p>
           </div>
 
@@ -317,7 +318,7 @@ export default function LeadCard({
               {analytics.movement} · projected
             </div>
             <span style={{ fontSize: 11, fontWeight: 600, color: trendColor }}>
-              {formatSignedCurrency(analytics.projectedChangeDollars)}
+              {formatSignedCurrency(roundEstimate(analytics.projectedChangeDollars))}
             </span>
           </div>
 
