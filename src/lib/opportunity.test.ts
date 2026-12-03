@@ -244,14 +244,6 @@ describe("economics scenarios", () => {
       for (const v of [s.retail, s.recon, s.projectedGross]) {
         expect(Math.abs(v.value!) % 50).toBe(0);
       }
-    }
-  });
-
-  it("emits no scenarios without an asking price", () => {
-    expect(assess({ ...completeLead, price: null }).scenarios).toEqual([]);
-  });
-});
-
       expect(s.allIn.value).toBe(118499 + s.recon.value! + s.transport.value!);
     }
   });
@@ -260,6 +252,27 @@ describe("economics scenarios", () => {
     for (const price of [18990, 31500, 54900, 118500, 214900]) {
       const a = assess({ ...completeLead, price });
       expect(a.scenarios.find((s) => s.name === "Base")!.projectedGross.value).toBe(a.baseProjectedGross);
+    }
+  });
+
+  it("emits no scenarios without an asking price", () => {
+    expect(assess({ ...completeLead, price: null }).scenarios).toEqual([]);
+  });
+});
+
+describe("unknown mileage", () => {
+  const withMiles = (miles: number | null) => assess({ ...completeLead, miles }, box({ maxMileage: 60000 }));
+
+  it("reads a stored 0 the same as a missing value", () => {
+    expect(withMiles(0)).toEqual(withMiles(null));
+  });
+
+  it("never beats the same car with a known, acceptable mileage", () => {
+    expect(withMiles(null).finalOpportunityScore).toBeLessThan(withMiles(40000).finalOpportunityScore);
+    expect(withMiles(null).estimatedRange!.mid).toBe(withMiles(40000).estimatedRange!.mid);
+  });
+});
+
 describe("source metadata", () => {
   it("marks real-listing asking price as provider data", () => {
     expect(assess(completeLead).askingPrice.source).toBe("provider");

@@ -27,6 +27,12 @@ describe("mapMarketcheckListing", () => {
     expect(lead.stage).toBe("New Leads");
   });
 
+  it("keeps a missing price or mileage unknown instead of storing 0", () => {
+    const lead = mapMarketcheckListing({ ...fullListing, price: undefined, miles: undefined }, "30043", 100);
+    expect(lead.price).toBeNull();
+    expect(lead.miles).toBeNull();
+  });
+
   it("leaves trim null when the provider omits it", () => {
     const lead = mapMarketcheckListing({ ...fullListing, build: { year: 2019, make: "Porsche", model: "911" } }, "30043", 100);
     expect(lead.trim).toBeNull();

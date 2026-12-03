@@ -110,6 +110,12 @@ describe("matchBuyBox", () => {
     expect(unknownYear.reasons.join(" ")).toContain("year unknown");
   });
 
+  it("doesn't take a stored mileage of 0 as low mileage", () => {
+    const match = matchBuyBox({ ...lead, miles: 0 }, box({ maxMileage: 60000 }));
+    expect(match.reasons.join()).toContain("Mileage unknown");
+    expect(match.fitPoints).toBeLessThan(matchBuyBox({ ...lead, miles: 40000 }, box({ maxMileage: 60000 })).fitPoints);
+  });
+
   it("scores out-of-range year, over-cap mileage, and out-of-band price as misses", () => {
     const match = matchBuyBox(
       lead,

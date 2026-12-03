@@ -293,7 +293,8 @@ export function getVehicleAnalytics(
     return model.includes(keyword) ? sum + adjustment : sum;
   }, 0);
   const ageAdjustment = age >= 7 && age <= 18 ? 0.02 : age <= 2 ? -0.025 : 0;
-  const mileageAdjustment = miles > 65000 ? -0.035 : miles < 15000 ? 0.015 : 0;
+  // Unknown mileage is neutral. Counting it as low would reward a missing field.
+  const mileageAdjustment = !lead.miles ? 0 : lead.miles > 65000 ? -0.035 : lead.miles < 15000 ? 0.015 : 0;
   const projectedChangePercent = Math.max(
     Math.min(makeBase + modelAdjustment + ageAdjustment + mileageAdjustment, 0.18),
     -0.16

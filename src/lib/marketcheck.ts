@@ -48,8 +48,9 @@ export function mapMarketcheckListing(
     make: listing.build?.make || "Unknown Make",
     model: listing.build?.model || listing.heading || "Unknown Model",
     trim: listing.build?.trim || null,
-    price: listing.price || 0,
-    miles: listing.miles || 0,
+    // Null, never 0: a missing number has to read as unknown, not as a free car or a new one.
+    price: listing.price || null,
+    miles: listing.miles || null,
     distanceMiles: getListingDistance(listing),
     searchZip,
     searchRadius,

@@ -202,7 +202,7 @@ export function matchBuyBox(lead: MatchableLead, box: BuyBoxConfig): BuyBoxMatch
   // Mileage: 0–4
   if (box.maxMileage === null) {
     points += 4;
-  } else if (lead.miles === null) {
+  } else if (!lead.miles) {
     reasons.push("Mileage unknown — cannot confirm mileage cap");
   } else if (lead.miles <= box.maxMileage) {
     points += 4;
