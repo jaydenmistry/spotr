@@ -116,7 +116,14 @@ export default function ChatMock({
       }
     } catch (err) {
       console.error("Failed to send message", err);
-      setError("Failed to send message. Please try again.");
+      // Nothing was saved, so take the bubble back and return the text to the box.
+      setMessages((prev) => prev.filter((m) => m.id !== tempUserMsg.id));
+      setInput((current) => current || messageText);
+      setError(
+        axios.isAxiosError(err) && typeof err.response?.data?.error === "string"
+          ? err.response.data.error
+          : "Failed to send message. Please try again."
+      );
     } finally {
       setSending(false);
     }
