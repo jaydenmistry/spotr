@@ -167,9 +167,7 @@ export default function DashboardPage() {
         zipCode,
         radiusMiles,
       });
-      setFetchMessage(
-        `${response.data.message} from ${response.data.source} near ${response.data.zipCode} within ${response.data.radiusMiles} mi.`
-      );
+      setFetchMessage(response.data.message);
       await fetchLocalLeads();
     } catch (error) {
       console.error("Failed to fetch new leads from API", error);

@@ -7,6 +7,7 @@ import { EXOTIC_MAKES } from "@/lib/vehicleAnalytics";
 import { mapMarketcheckListing, type MarketcheckListing } from "@/lib/marketcheck";
 import { authOptions } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
+import { TERMINAL_STAGES } from "@/lib/stages";
 
 const MARKETCHECK_API_KEY = process.env.MARKETCHECK_API_KEY;
 const DEFAULT_ZIP_CODE = "30043";
@@ -200,20 +201,17 @@ async function fetchMarketcheckLeads({
   return { leads: leads.slice(0, limit), issues };
 }
 
-async function getExistingVins(vins: string[]) {
-  const existing = new Set<string>();
+/** Listings already in Spotr, by VIN, with the fields a later pull can change. */
+async function getExistingLeads(vins: string[]) {
+  const existing = new Map<string, { price: number | null; miles: number | null }>();
 
   for (let index = 0; index < vins.length; index += 500) {
-    const chunk = vins.slice(index, index + 500);
     const found = await prisma.lead.findMany({
-      where: { vin: { in: chunk } },
-      select: { vin: true },
+      where: { vin: { in: vins.slice(index, index + 500) } },
+      select: { vin: true, price: true, miles: true },
     });
-
-    found.forEach((lead) => {
-      if (lead.vin) {
-        existing.add(lead.vin);
-      }
+    found.forEach(({ vin, price, miles }) => {
+      if (vin) existing.set(vin, { price, miles });
     });
   }
 
@@ -238,16 +236,26 @@ async function getSuppressedVins(vins: string[]) {
 
 async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
   const vins = leadsData.map((lead) => lead.vin).filter((vin): vin is string => Boolean(vin));
-  const existingVins = await getExistingVins(vins);
-  const uniqueByVin = new Map<string, Prisma.LeadCreateManyInput>();
+  const existing = await getExistingLeads(vins);
+  const newByVin = new Map<string, Prisma.LeadCreateManyInput>();
+  const changedByVin = new Map<string, { price?: number; miles?: number }>();
 
   leadsData.forEach((lead) => {
-    if (lead.vin && !existingVins.has(lead.vin)) {
-      uniqueByVin.set(lead.vin, lead);
+    if (!lead.vin) return;
+    const known = existing.get(lead.vin);
+    if (!known) {
+      newByVin.set(lead.vin, lead);
+      return;
     }
+    // A value the provider left out this time says nothing, so it never overwrites one we have.
+    const changes = {
+      ...(lead.price && lead.price !== known.price ? { price: lead.price } : {}),
+      ...(lead.miles && lead.miles !== known.miles ? { miles: lead.miles } : {}),
+    };
+    if (Object.keys(changes).length > 0) changedByVin.set(lead.vin, changes);
   });
 
-  const newLeads = Array.from(uniqueByVin.values());
+  const newLeads = Array.from(newByVin.values());
   let saved = 0;
 
   for (let index = 0; index < newLeads.length; index += 100) {
@@ -260,7 +268,18 @@ async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
     saved += chunk.length;
   }
 
-  return saved;
+  // Price drops are the reason to watch a car. Closed deals keep the numbers
+  // they closed on.
+  const changed = Array.from(changedByVin);
+  for (let index = 0; index < changed.length; index += 100) {
+    await prisma.$transaction(
+      changed
+        .slice(index, index + 100)
+        .map(([vin, data]) => prisma.lead.updateMany({ where: { vin, stage: { notIn: TERMINAL_STAGES } }, data }))
+    );
+  }
+
+  return { saved, updated: changed.length };
 }
 
 export async function POST(request: Request) {
@@ -304,18 +323,17 @@ export async function POST(request: Request) {
       radiusMiles,
     });
 
-    const savedCount = await saveLeads(leadsData.slice(0, limit));
+    const { saved, updated } = await saveLeads(leadsData.slice(0, limit));
     const issueSummary = issues.length > 0
       ? ` Skipped ${issues.length} make${issues.length === 1 ? "" : "s"} due to provider limits/errors.`
       : "";
+    const shortfall = leadsData.length < limit ? ` ${source} returned ${leadsData.length} of ${limit} requested.` : "";
 
     return NextResponse.json({
       success: issues.length === 0 || leadsData.length > 0,
-      message:
-        leadsData.length < limit
-          ? `Pulled ${savedCount} new verified listings. Live source returned ${leadsData.length} of ${limit} requested.${issueSummary}`
-          : `Pulled ${savedCount} new verified listings.${issueSummary}`,
-      count: savedCount,
+      message: `Pulled ${saved} new listing${saved === 1 ? "" : "s"}${updated > 0 ? ` and updated ${updated} you already had` : ""} from ${source}, within ${radiusMiles} mi of ${zipCode}.${shortfall}${issueSummary}`,
+      count: saved,
+      updated,
       requested: limit,
       returned: leadsData.length,
       zipCode,
