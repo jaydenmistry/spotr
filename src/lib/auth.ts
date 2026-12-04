@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
+import { TOO_MANY_ATTEMPTS } from "@/lib/login";
 import { isAdmin, isRole } from "@/lib/roles";
 
 const LOGIN_ATTEMPTS_PER_WINDOW = 10;
@@ -25,7 +26,7 @@ export const authOptions: AuthOptions = {
 
         const ip = clientIp(req?.headers ?? {});
         if (!rateLimit(`login:${ip}`, LOGIN_ATTEMPTS_PER_WINDOW, LOGIN_WINDOW_MS)) {
-          throw new Error("Too many login attempts. Try again in 15 minutes.");
+          throw new Error(TOO_MANY_ATTEMPTS);
         }
 
         const user = await prisma.user.findUnique({

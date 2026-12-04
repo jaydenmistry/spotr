@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ArrowRight, Lock, Mail } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { afterLogin, loginErrorMessage } from "@/lib/login";
 import { spring } from "@/lib/motion";
 import Link from "next/link";
 
@@ -30,10 +31,10 @@ export default function LoginPage() {
       });
 
       if (res?.error) {
-        setError("That email and password don't match. Please try again.");
+        setError(loginErrorMessage(res.error));
         setLoading(false);
       } else {
-        router.push("/dashboard");
+        router.push(afterLogin(new URLSearchParams(window.location.search).get("callbackUrl")));
       }
     } catch {
       setError("Couldn't reach the server. Check your connection and try again.");

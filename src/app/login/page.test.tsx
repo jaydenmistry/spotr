@@ -52,6 +52,28 @@ describe("LoginPage reliability", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
   });
 
+  it("returns to the page that asked for sign-in", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/login?callbackUrl=%2Fdashboard%2Finventory");
+    signIn.mockResolvedValue({ error: null });
+    render(<LoginPage />);
+    await user.type(screen.getByLabelText("Email"), "buyer@example.com");
+    await user.type(screen.getByLabelText("Password"), "s3cret-typed");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/inventory"));
+    window.history.replaceState(null, "", "/login");
+  });
+
+  it("explains when there were too many attempts", async () => {
+    const user = userEvent.setup();
+    signIn.mockResolvedValue({ error: "TooManyAttempts" });
+    render(<LoginPage />);
+    await user.type(screen.getByLabelText("Email"), "buyer@example.com");
+    await user.type(screen.getByLabelText("Password"), "right-password");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/too many/i));
+  });
+
   it("shows an error and stays on the page when credentials are rejected", async () => {
     const user = userEvent.setup();
     (signIn as Mock).mockResolvedValue({ error: "CredentialsSignin" });
