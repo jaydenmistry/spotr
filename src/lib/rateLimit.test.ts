@@ -13,6 +13,22 @@ describe("clientIp", () => {
     expect(clientIp(spoofed)).toBe(clientIp(honest));
   });
 
+  it("tells visitors apart behind Cloudflare, where they share an edge address", () => {
+    const through = (visitor: string) => new Headers({ "x-forwarded-for": "172.70.34.12", "cf-connecting-ip": visitor });
+    expect(clientIp(through("198.51.100.20"))).toBe("198.51.100.20");
+    expect(clientIp(through("2001:db8::7"))).toBe("2001:db8::7");
+    expect(clientIp(new Headers({ "x-forwarded-for": "2a06:98c0:3600::103", "cf-connecting-ip": "198.51.100.21" }))).toBe("198.51.100.21");
+  });
+
+  it("ignores a Cloudflare header sent by someone who isn't Cloudflare", () => {
+    const direct = new Headers({ "x-forwarded-for": "203.0.113.7", "cf-connecting-ip": "198.51.100.20" });
+    expect(clientIp(direct)).toBe("203.0.113.7");
+  });
+
+  it("ignores a malformed Cloudflare header", () => {
+    expect(clientIp(new Headers({ "x-forwarded-for": "172.70.34.12", "cf-connecting-ip": "nonsense" }))).toBe("172.70.34.12");
+  });
+
   it("falls back to X-Real-IP, then unknown", () => {
     expect(clientIp(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe("198.51.100.4");
     expect(clientIp({})).toBe("unknown");
