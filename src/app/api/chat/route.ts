@@ -8,6 +8,8 @@ export const dynamic = "force-dynamic";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const CHAT_MESSAGE_MAX_LENGTH = 1000;
+/** Turns the model sees, counting the message being sent. */
+const CHAT_CONTEXT_MESSAGES = 12;
 
 // Gemini models in fallback order
 const PREFERRED_MODELS = [
@@ -20,10 +22,6 @@ async function callGeminiApi(
   systemPrompt: string,
   conversation: Array<{ role: "user" | "seller"; text: string }>
 ) {
-  if (!GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not configured in environment");
-  }
-
   // Format history for Gemini API
   const contents = [
     {
@@ -49,7 +47,7 @@ async function callGeminiApi(
         {
           method: "POST",
           // Key in a header, not the URL, so it never lands in proxy/access logs.
-          headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY ?? "" },
           body: JSON.stringify({ contents }),
         }
       );
@@ -159,6 +157,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "message content is required" }, { status: 400 });
   }
 
+  if (!GEMINI_API_KEY) {
+    return NextResponse.json({ error: "Practice chat isn't set up on this server yet." }, { status: 503 });
+  }
+
   if (message.length > CHAT_MESSAGE_MAX_LENGTH) {
     return NextResponse.json({ error: `Keep messages under ${CHAT_MESSAGE_MAX_LENGTH} characters.` }, { status: 400 });
   }
@@ -184,28 +186,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
-    // 1. Save user message to database
-    const userMessage = await prisma.message.create({
-      data: {
-        leadId,
-        role: "user",
-        content: message.trim(),
-      },
-    });
-
-    // 2. Fetch conversation history for prompt context
-    const existingMessages = await prisma.message.findMany({
+    // 1. Conversation so far. Read newest first so long chats keep their latest
+    // turns, then flipped back into reading order.
+    const text = message.trim();
+    const recent = await prisma.message.findMany({
       where: { leadId },
-      orderBy: { createdAt: "asc" },
-      take: 12,
+      orderBy: { createdAt: "desc" },
+      take: CHAT_CONTEXT_MESSAGES - 1,
     });
+    const conversation = [
+      ...recent.reverse().map((m) => ({
+        role: m.role === "user" ? ("user" as const) : ("seller" as const),
+        text: m.content,
+      })),
+      { role: "user" as const, text },
+    ];
 
-    const conversationHistory = existingMessages.map((m) => ({
-      role: m.role === "user" ? ("user" as const) : ("seller" as const),
-      text: m.content,
-    }));
-
-    // 3. Formulate system prompt for Gemini
+    // 2. System prompt for Gemini
     const seller = lead.sellerName || "Private Seller";
     const carTitle = lead.listingTitle || [lead.year, lead.make, lead.model].filter(Boolean).join(" ") || "vehicle";
     const priceText = lead.price ? `$${lead.price.toLocaleString("en-US")}` : "asking price unlisted";
@@ -225,23 +222,22 @@ Guidelines:
 - Keep your response concise (1 to 3 short sentences max).
 - Stay in character at all times. Never mention AI, LLMs, or Gemini.`;
 
-    // 4. Generate AI seller response via Gemini API
-    let sellerContent = "";
+    // 3. Generate the reply before saving anything, so a failure leaves no
+    // half-finished exchange behind and the buyer can just send again.
+    let reply: string;
     try {
-      sellerContent = await callGeminiApi(systemPrompt, conversationHistory);
+      reply = await callGeminiApi(systemPrompt, conversation);
     } catch (aiError) {
       console.error("Gemini API error:", aiError);
-      sellerContent = "Thanks for the message! I'm around today if you want to inspect the vehicle or make an offer.";
+      return NextResponse.json({ error: "The simulated seller can't reply right now. Please try again in a moment." }, { status: 502 });
     }
 
-    // 5. Save AI seller response to database
-    const sellerMessage = await prisma.message.create({
-      data: {
-        leadId,
-        role: "seller",
-        content: sellerContent,
-      },
-    });
+    // 4. Save both sides together; the explicit times keep their order stable.
+    const now = Date.now();
+    const [userMessage, sellerMessage] = await prisma.$transaction([
+      prisma.message.create({ data: { leadId, role: "user", content: text, createdAt: new Date(now) } }),
+      prisma.message.create({ data: { leadId, role: "seller", content: reply, createdAt: new Date(now + 1) } }),
+    ]);
 
     return NextResponse.json({
       success: true,
