@@ -107,9 +107,9 @@ export default function NeedsAttentionList({
                 ) : (
                   <ListChecks style={{ width: 14, height: 14, color: meta.color }} aria-hidden="true" />
                 )}
-                <h3 className="t-eyebrow" style={{ color: meta.color }}>
+                <h2 className="t-eyebrow" style={{ color: meta.color }}>
                   {meta.label}
-                </h3>
+                </h2>
                 <span style={{ fontSize: 12, color: "var(--label-secondary)" }}>· {meta.blurb}</span>
               </div>
             )}

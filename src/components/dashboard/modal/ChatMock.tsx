@@ -154,7 +154,7 @@ export default function ChatMock({
           {displayName[0]?.toUpperCase()}
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h4 className="t-headline" style={{ color: "var(--label)" }}>Practice chat · {displayName}</h4>
+          <h3 className="t-headline" style={{ color: "var(--label)" }}>Practice chat · {displayName}</h3>
           <p className="t-footnote" style={{ color: "var(--label-secondary)", marginTop: 1 }}>
             An AI roleplay of the seller for rehearsing outreach. Messages are not sent to the real seller.
           </p>

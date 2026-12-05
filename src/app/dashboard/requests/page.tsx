@@ -171,9 +171,9 @@ export default function AccessRequestsPage() {
               >
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
                   <div style={{ minWidth: 0 }}>
-                    <h3 className="t-headline" style={{ color: "var(--label)" }}>
+                    <h2 className="t-headline" style={{ color: "var(--label)" }}>
                       {row.name} <span style={{ fontWeight: 400, color: "var(--label-secondary)" }}>· {row.dealership}</span>
-                    </h3>
+                    </h2>
                     <p className="t-footnote" style={{ color: "var(--label-secondary)", marginTop: 3 }}>
                       {row.role} · <span className="tabular">{dateFormatter.format(new Date(row.createdAt))}</span>
                     </p>

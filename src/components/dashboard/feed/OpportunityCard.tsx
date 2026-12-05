@@ -182,13 +182,13 @@ export default function OpportunityCard({
               <span style={{ width: 6, height: 6, borderRadius: 999, background: recColor }} />
               {assessment.recommendation}
             </span>
-            <h3
+            <h2
               title={title}
               className="t-headline"
               style={{ color: "var(--label)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
             >
               {title}
-            </h3>
+            </h2>
             <div style={{ display: "flex", flexWrap: "wrap", columnGap: 12, rowGap: 4, marginTop: 5, fontSize: 12, color: "var(--label-secondary)" }}>
               {lead.trim && <span>{lead.trim}</span>}
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
