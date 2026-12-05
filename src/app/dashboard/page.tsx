@@ -416,7 +416,7 @@ export default function DashboardPage() {
               aria-label="Pull radius in miles — applies to new listing pulls only, not to what is shown below"
               value={radiusMiles}
               onChange={(e) => setRadiusMiles(Math.max(10, Math.min(100, Number(e.target.value) || 100)))}
-              className="tabular" style={{ ...toolbarInputStyle, width: 58 }}
+              className="tabular" style={{ ...toolbarInputStyle, width: 74 }}
             />
             mi
           </label>
@@ -431,7 +431,7 @@ export default function DashboardPage() {
               aria-label="Number of listings to pull"
               value={fetchLimit}
               onChange={(e) => setFetchLimit(Math.max(100, Math.min(1500, Number(e.target.value) || 1000)))}
-              className="tabular" style={{ ...toolbarInputStyle, width: 70 }}
+              className="tabular" style={{ ...toolbarInputStyle, width: 80 }}
             />
           </label>
           <button
