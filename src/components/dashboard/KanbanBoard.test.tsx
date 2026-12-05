@@ -158,3 +158,24 @@ describe("KanbanBoard card keyboard activation", () => {
     expect(onLeadClick).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("KanbanBoard with a full pull", () => {
+  const manyLeads = Array.from({ length: 95 }, (_, i) => lead({ id: `lead-${i}`, listingTitle: `Listing ${i}`, stage: "New Leads" }));
+  const cards = () => screen.getAllByRole("button", { name: /^Listing \d+,/ });
+
+  it("draws one page of cards per column and adds more on request", async () => {
+    const user = userEvent.setup();
+    renderBoard(vi.fn(), manyLeads);
+    await user.click(await screen.findByRole("button", { name: "Show 40 more of 55" }));
+    expect(cards()).toHaveLength(80);
+    await user.click(screen.getByRole("button", { name: "Show 15 more of 15" }));
+    expect(cards()).toHaveLength(95);
+    expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
+  });
+
+  it("still counts every card in the column header", async () => {
+    renderBoard(vi.fn(), manyLeads);
+    expect(await screen.findByText("95")).toBeTruthy();
+    expect(cards()).toHaveLength(40);
+  });
+});

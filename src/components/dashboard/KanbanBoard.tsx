@@ -14,6 +14,12 @@ import { STAGES } from "@/lib/stages";
 import { STAGE_COLORS, tone } from "@/lib/ui/colors";
 
 /**
+ * Cards drawn per column before "Show more". Every card on the board is a live
+ * drag target, and a full pull puts over a thousand of them in New Leads.
+ */
+const COLUMN_PAGE = 40;
+
+/**
  * Accessible name for a board card's single tab stop. Setting aria-label
  * replaces the computed name entirely, so it has to carry the facts a sighted
  * user triages on — identity, asking price, follow-up urgency — not just
@@ -54,6 +60,8 @@ export default function KanbanBoard({
   // Drop rejected client-side (e.g. Passed lead dragged to Lost); the server
   // enforces the same rule with a 409.
   const [dropNotice, setDropNotice] = useState<string | null>(null);
+  const [columnLimits, setColumnLimits] = useState<Record<string, number>>({});
+  const [movedId, setMovedId] = useState<string | null>(null);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -69,6 +77,7 @@ export default function KanbanBoard({
     outcome?: { reason: OutcomeReasonCode; note: string | null }
   ) => {
     const previousLeads = leads;
+    setMovedId(leadId);
     onLeadUpdate(
       leads.map((lead) => (lead.id === leadId ? { ...lead, stage: newStage } : lead))
     );
@@ -187,6 +196,10 @@ export default function KanbanBoard({
         {STAGES.map((stage) => {
           const stageLeads = leads.filter(l => l.stage === stage);
           const color = STAGE_COLORS[stage] ?? "var(--label-secondary)";
+          const limit = columnLimits[stage] ?? COLUMN_PAGE;
+          // A card that was just moved stays in view even if it sorts further down.
+          const shownLeads = stageLeads.filter((lead, index) => index < limit || lead.id === movedId);
+          const hiddenCount = stageLeads.length - shownLeads.length;
           const overdueInStage = stageLeads.filter(
             (l) => getFollowUpStatus(l, now) === "overdue"
           ).length;
@@ -226,7 +239,7 @@ export default function KanbanBoard({
                       flexShrink: 0,
                     }}
                   />
-                  <h3
+                  <h2
                     style={{
                       fontSize: 13,
                       fontWeight: 600,
@@ -237,7 +250,7 @@ export default function KanbanBoard({
                     }}
                   >
                     {stage}
-                  </h3>
+                  </h2>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                   {overdueInStage > 0 && (
@@ -310,7 +323,7 @@ export default function KanbanBoard({
                         Nothing in {stage}
                       </div>
                     )}
-                    {stageLeads.map((lead, index) => (
+                    {shownLeads.map((lead, index) => (
                       <Draggable key={lead.id} draggableId={lead.id} index={index}>
                         {(provided, snapshot) => (
                           <div
@@ -357,6 +370,16 @@ export default function KanbanBoard({
                       </Draggable>
                     ))}
                     {provided.placeholder}
+                    {hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary pressable"
+                        style={{ width: "100%", margin: "4px 0 8px" }}
+                        onClick={() => setColumnLimits((current) => ({ ...current, [stage]: limit + COLUMN_PAGE }))}
+                      >
+                        Show {Math.min(COLUMN_PAGE, hiddenCount)} more of {hiddenCount.toLocaleString("en-US")}
+                      </button>
+                    )}
                   </div>
                 )}
               </Droppable>
