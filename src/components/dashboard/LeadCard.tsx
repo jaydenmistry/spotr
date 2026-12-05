@@ -41,18 +41,10 @@ export default function LeadCard({
   const trendColor = isAppreciating ? "var(--green)" : "var(--orange)";
 
   return (
+    // The whole card opens the dossier for a mouse. The keyboard and screen
+    // readers use the title button, whose click bubbles up to the same handler.
     <div
       onClick={onClick}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open dossier for ${getVehicleTitle(lead)}`}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onClick();
-        }
-      }}
       className="hover-lift opportunity-card"
       style={{
         marginBottom: 10,
@@ -215,19 +207,30 @@ export default function LeadCard({
 
       {/* Body */}
       <div style={{ padding: "12px 12px 14px" }}>
-        <h4
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: "var(--label)",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            marginBottom: 8,
-          }}
-        >
-          {getVehicleTitle(lead)}
-        </h4>
+        <h2 style={{ marginBottom: 8, fontSize: 13, lineHeight: 1.47 }}>
+          <button
+            type="button"
+            aria-label={`Open dossier for ${getVehicleTitle(lead)}`}
+            style={{
+              display: "block",
+              width: "100%",
+              padding: 0,
+              border: "none",
+              background: "none",
+              font: "inherit",
+              fontWeight: 600,
+              letterSpacing: "inherit",
+              textAlign: "left",
+              color: "var(--label)",
+              cursor: "pointer",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {getVehicleTitle(lead)}
+          </button>
+        </h2>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--label-secondary)" }}>

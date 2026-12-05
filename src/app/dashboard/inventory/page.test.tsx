@@ -310,7 +310,7 @@ describe("Inventory Page - Sorting Options", () => {
     await user.selectOptions(sortSelect, "Price (Low to High)");
 
     await waitFor(() => {
-      const titles = screen.getAllByRole("heading", { level: 4 }).map(h => h.textContent);
+      const titles = screen.getAllByRole("button", { name: /^Open dossier for/ }).map(h => h.textContent);
       expect(titles[0]).toBe("Cheap Car");
       expect(titles[1]).toBe("Mid Car");
       expect(titles[2]).toBe("Expensive Car");
@@ -320,7 +320,7 @@ describe("Inventory Page - Sorting Options", () => {
     await user.selectOptions(sortSelect, "Price (High to Low)");
 
     await waitFor(() => {
-      const titles = screen.getAllByRole("heading", { level: 4 }).map(h => h.textContent);
+      const titles = screen.getAllByRole("button", { name: /^Open dossier for/ }).map(h => h.textContent);
       expect(titles[0]).toBe("Expensive Car");
       expect(titles[1]).toBe("Mid Car");
       expect(titles[2]).toBe("Cheap Car");
@@ -330,7 +330,7 @@ describe("Inventory Page - Sorting Options", () => {
     await user.selectOptions(sortSelect, "Year (Newest First)");
 
     await waitFor(() => {
-      const titles = screen.getAllByRole("heading", { level: 4 }).map(h => h.textContent);
+      const titles = screen.getAllByRole("button", { name: /^Open dossier for/ }).map(h => h.textContent);
       expect(titles[0]).toBe("Expensive Car"); // 2023
       expect(titles[1]).toBe("Mid Car"); // 2020
       expect(titles[2]).toBe("Cheap Car"); // 2018
@@ -466,5 +466,17 @@ describe("Inventory Page - Lead Modal / Dossier Integration", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toBeTruthy();
     expect(within(dialog).getByRole("heading", { name: "2021 Porsche 911 Carrera GT" })).toBeTruthy();
+  });
+
+  it("opens from the keyboard, and keeps the listing link separate from the open button", async () => {
+    const user = userEvent.setup();
+    render(<InventoryPage />);
+    const [openButton] = await screen.findAllByRole("button", { name: /^Open dossier for/ });
+    openButton.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    for (const link of screen.getAllByRole("link", { name: /verify listing/i, hidden: true })) {
+      expect(link.closest("button, [role='button']")).toBeNull();
+    }
   });
 });
