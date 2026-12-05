@@ -260,26 +260,25 @@ export default function BoardLeadCard({
         </div>
       </div>
 
-      {/* Quiet meta */}
+      {/* Quiet meta: each fact wraps as a whole, never mid-phrase */}
       <div
         style={{
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
-          gap: 8,
+          columnGap: 10,
+          rowGap: 2,
           fontSize: 11.5,
           color: "var(--label-secondary)",
+          whiteSpace: "nowrap",
         }}
       >
         <span>{lead.miles ? `${new Intl.NumberFormat("en-US").format(lead.miles)} mi` : "Miles unknown"}</span>
-        <span style={{ color: "var(--label-secondary)" }}>·</span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-          <MapPin style={{ width: 10, height: 10, color: "var(--label-secondary)" }} aria-hidden="true" />
+          <MapPin style={{ width: 10, height: 10 }} aria-hidden="true" />
           {formatDistance(lead.distanceMiles)}
         </span>
-        <span style={{ color: "var(--label-secondary)" }}>·</span>
-        <span title="When Spotr first recorded this listing — not a verified seller posting time.">
-          {listedAge}
-        </span>
+        <span title="When Spotr first recorded this listing — not a verified seller posting time.">{listedAge}</span>
       </div>
 
       {/* Follow-up: overdue is loud, due-soon is quiet but visible. Both use
