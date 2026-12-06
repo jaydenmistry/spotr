@@ -627,7 +627,7 @@ export default function LeadModal({
                         : "—"
                     }
                   />
-                  <DetailRow label="Seller" value={lead.sellerName || "Private Party"} />
+                  <DetailRow label="Seller" value={lead.sellerName || "Not listed"} />
                   {isSafeHttpUrl(lead.vdp_url) && (
                     <a
                       href={lead.vdp_url}

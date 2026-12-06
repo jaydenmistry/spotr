@@ -1,7 +1,7 @@
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://spotrcars.com";
 
 export const SITE_NAME = "Spotr";
-export const SITE_TITLE = "Spotr — Private Party Vehicle Acquisition";
+export const SITE_TITLE = "Spotr — Vehicle Acquisition for Dealers";
 export const SITE_DESCRIPTION =
   "Spotr helps dealer buying desks rank vehicle listings against their buy box, see the math behind every estimate, and move each acquisition through a clear pipeline.";
 

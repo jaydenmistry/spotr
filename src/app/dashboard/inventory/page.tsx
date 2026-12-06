@@ -199,7 +199,7 @@ function InventoryContent() {
 
   return (
     <div className="page" style={{ maxWidth: "none" }}>
-      <PageHeader title="Inventory" subtitle="Browse, filter, and sort all private party vehicles. Prices shown are listing asking prices." />
+      <PageHeader title="Inventory" subtitle="Browse, filter, and sort every listing you've pulled. Prices shown are asking prices." />
       <div className="inventory-layout">
       
       {/* ─── LEFT: MAIN CONTENT AREA ───────────────────────────── */}

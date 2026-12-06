@@ -203,13 +203,13 @@ export async function POST(request: Request) {
     ];
 
     // 2. System prompt for Gemini
-    const seller = lead.sellerName || "Private Seller";
+    const seller = lead.sellerName || "the seller";
     const carTitle = lead.listingTitle || [lead.year, lead.make, lead.model].filter(Boolean).join(" ") || "vehicle";
     const priceText = lead.price ? `$${lead.price.toLocaleString("en-US")}` : "asking price unlisted";
     const milesText = lead.miles ? `${lead.miles.toLocaleString("en-US")} miles` : "mileage unlisted";
     const locationText = [lead.city, lead.state].filter(Boolean).join(", ") || "unlisted location";
 
-    const systemPrompt = `You are roleplaying as ${seller}, a private seller selling your vehicle:
+    const systemPrompt = `You are roleplaying as ${seller}, who is selling this vehicle:
 - Vehicle: ${carTitle}
 - Asking Price: ${priceText}
 - Mileage: ${milesText}

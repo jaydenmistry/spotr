@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  keywords: ["exotic cars", "vehicle acquisition", "private party listings", "used car sourcing", "dealer CRM"],
+  keywords: ["vehicle acquisition", "used car sourcing", "dealer buying desk", "buy box", "inventory acquisition"],
   openGraph: {
     type: "website",
     url: SITE_URL,
