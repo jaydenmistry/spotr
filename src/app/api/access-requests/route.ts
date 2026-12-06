@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { notifyAccessRequest } from "@/lib/notify";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { ARCHIVE_RETENTION_DAYS, isAccessRequestStatus, validateAccessRequest } from "@/lib/accessRequest";
 
@@ -55,7 +56,11 @@ export async function POST(request: Request) {
       where: { email: result.value.email, createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
       select: { id: true },
     });
-    if (!recent) await prisma.accessRequest.create({ data: result.value });
+    if (!recent) {
+      await prisma.accessRequest.create({ data: result.value });
+      // The request is saved either way; the email is a nudge to go look.
+      after(() => notifyAccessRequest().catch((error) => console.error("Access request email failed:", error)));
+    }
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {
     console.error("Error saving access request:", error);

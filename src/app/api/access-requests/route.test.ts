@@ -32,6 +32,13 @@ vi.mock("@/lib/db/prisma", () => ({
   },
 }));
 
+const notify = vi.fn((): Promise<void> => Promise.resolve());
+vi.mock("@/lib/notify", () => ({ notifyAccessRequest: () => notify() }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (work: () => unknown) => work(),
+}));
+
 import { DELETE, GET, PATCH, POST } from "./route";
 
 let ipCounter = 0;
@@ -60,6 +67,14 @@ describe("POST (public)", () => {
     const res = await POST(req("POST", valid));
     expect(res.status).toBe(201);
     expect(create).toHaveBeenCalledWith({ data: { ...valid, message: null } });
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
+  it("still accepts the request when the email fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    notify.mockRejectedValueOnce(new Error("Resend responded 500"));
+    expect((await POST(req("POST", valid))).status).toBe(201);
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it("rejects invalid input with field errors and writes nothing", async () => {
@@ -91,6 +106,7 @@ describe("POST (public)", () => {
     const res = await POST(req("POST", valid));
     expect(res.status).toBe(201);
     expect(create).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("rate-limits repeated submissions from one IP", async () => {
