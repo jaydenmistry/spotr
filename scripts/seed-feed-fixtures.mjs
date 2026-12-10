@@ -1,8 +1,8 @@
 // Seeds LABELED SYNTHETIC fixture leads for local Opportunity Feed development.
 // - Opt-in only: run manually with `node scripts/seed-feed-fixtures.mjs`.
 //   Never wired into docker-entrypoint.sh or prisma seed.
-// - Every VIN is prefixed SPOTR-FEED-, so production `GET /api/leads` filters
-//   them out unconditionally; dev builds can opt in with ?includeFixtures=1.
+// - Every VIN is prefixed SPOTR-FEED-. `GET /api/leads` always filters them
+//   out; the Opportunity Feed includes them in development only.
 // - Rows intentionally vary in completeness/age to exercise the feed's
 //   confidence, completeness, and freshness states.
 import { PrismaClient } from "@prisma/client";
