@@ -65,12 +65,24 @@ test("theme toggle switches to light and persists", async ({ browser }) => {
   await context.close();
 });
 
-test("signed-out visitors are sent to login from the dashboard", async ({ browser }) => {
+test("signed-out visitors sign in and land where they were headed", async ({ browser }) => {
   const context = await browser.newContext({ storageState: undefined });
   const page = await context.newPage();
-  await page.goto("/dashboard");
+  await page.goto("/dashboard/inventory");
   await expect(page).toHaveURL(/\/login/);
+  // Signing in returns to the page that was asked for.
+  await page.getByLabel("Email").fill("e2e@spotr.test");
+  await page.getByLabel("Password").fill("e2e-orchid-lantern-29");
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await expect(page).toHaveURL(/\/dashboard\/inventory$/);
   await context.close();
+});
+
+test("every dashboard page has its own tab title", async ({ page }) => {
+  for (const [path, title] of [["", "Pipeline"], ["/feed", "Opportunity Feed"], ["/inventory", "Inventory"], ["/buybox", "Buy Box"], ["/requests", "Access requests"]]) {
+    await page.goto(`/dashboard${path}`);
+    await expect(page).toHaveTitle(`${title} | Spotr`);
+  }
 });
 
 test("strict CSP: signed-in pages and login run with no policy violations", async ({ page, browser }) => {
