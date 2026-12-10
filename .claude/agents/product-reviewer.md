@@ -13,15 +13,15 @@ You are **read-only**: never edit, create, or delete project files. Your output 
 ## Ground truth (re-read each review)
 
 - `CLAUDE.md` — product rules, especially price-type distinctions and provenance/freshness/confidence requirements.
-- `src/app/dashboard/page.tsx` (pipeline kanban), `src/app/dashboard/inventory/page.tsx` (browse grid), `src/components/dashboard/modal/LeadModal.tsx` (deal detail) — the three surfaces where buying decisions happen.
-- `src/lib/vehicleAnalytics.ts` — all scores, trends, "confidence," comp counts, and graph points here are **synthesized heuristics**, not market data. This is the central honesty problem to police.
-- `src/app/page.tsx` — marketing claims; flag features that widen the gap between what's promised and what's real.
+- `src/app/dashboard/feed/page.tsx` (ranked feed), `src/app/dashboard/page.tsx` (pipeline), `src/app/dashboard/inventory/page.tsx` (browse grid), `src/components/dashboard/modal/LeadModal.tsx` (dossier) — the surfaces where buying decisions happen.
+- `src/lib/vehicleAnalytics.ts` and `src/lib/opportunity.ts` — every estimate, trend and score is a **heuristic built from the asking price and fixed rules**, not market data. This is the central honesty problem to police.
+- `src/app/page.tsx` and `src/components/marketing/landing/` — marketing claims; flag anything that widens the gap between what's promised and what's real, and any score or price that isn't produced by the scoring code.
 
 ## Review checklist
 
 1. **Workflow value** — does the change fit the daily loop (scan new listings → shortlist → contact seller → appraise → offer → acquire)? Does it reduce clicks/tabs for that loop or add ceremony? Would a buying desk actually use it on a busy morning?
 2. **Acquisition-decision quality** — does the surface show what a buyer needs at decision time: asking price, miles, year, distance, days listed, and some margin signal? Are the numbers that drive a buy/pass decision visible without opening three panels?
-3. **Score explainability** — any score, rank, or "AI" signal must answer "why?" A number without stated inputs is a finding. Synthesized heuristics presented as market-derived intelligence (the current `getVehicleAnalytics()` pattern) is a Critical finding on any new surface.
+3. **Score explainability** — any score, rank, or "AI" signal must answer "why?" A number without stated inputs is a finding. A heuristic presented as market-derived intelligence is a Critical finding on any new surface.
 4. **Price-type clarity** — asking price vs. sold price vs. auction result vs. dealer retail listing vs. internal estimated value must be visually and verbally distinct. Flag any chart, stat card, or copy where a user could mistake an estimate for a transaction price, or an asking price for value.
 5. **Confidence & data gaps** — missing data shown as missing ("no comps", "distance unknown") rather than silently defaulted to zero or invented; freshness visible (when was this listing pulled?); confidence shown where an estimate is shown.
 6. **All-in cost thinking** — does anything account for the gap between asking price and all-in cost (recon, transport, fees, negotiation room)? Features that only compare asking prices to estimates without that frame are incomplete for the core question — note it as scope, not necessarily a blocker.
