@@ -39,6 +39,7 @@ import { DEFAULT_BUY_BOX, type BuyBoxConfig } from "@/lib/buyBox";
 import type { FeedAction } from "@/lib/feedActions";
 import { assignToggle, type Viewer } from "@/lib/leadAssignee";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
+import { ScoreBreakdown } from "../ScoreBreakdown";
 import { outcomeReasonLabel, parseActivityDetail, type ActivityRecord } from "@/lib/followUp";
 import ActivityTimeline from "./ActivityTimeline";
 import FollowUpPanel from "./FollowUpPanel";
@@ -578,6 +579,45 @@ export default function LeadModal({
                   onRecorded={() => setActivityReload((value) => value + 1)}
                 />
               </motion.div>
+              {/* ── Why this score: factors beside the risks ─── */}
+              {assessment && (
+                <motion.div
+                  variants={listItem}
+                  style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}
+                >
+                  <SectionCard title={`Why it scored ${assessment.finalOpportunityScore}`}>
+                    <ScoreBreakdown assessment={assessment} listRisks={false} />
+                  </SectionCard>
+                  <SectionCard title="Risks & data gaps" icon={AlertTriangle} iconColor="var(--yellow)">
+                    {assessment.riskFactors.length === 0 && assessment.completeness.missing.length === 0 ? (
+                      <p style={{ fontSize: 13, color: "var(--label-body)" }}>
+                        No risk flags and no missing key fields. Condition and title status still require inspection — Spotr has no data for either.
+                      </p>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                        {assessment.riskFactors.map((risk) => (
+                          <div key={risk.label} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13 }}>
+                            <span style={{ color: "var(--label-body)" }}>
+                              <span style={{ fontWeight: 600, color: "var(--red)" }}>{risk.label}.</span> {risk.detail}
+                            </span>
+                            <span className="tabular" style={{ fontWeight: 600, flexShrink: 0, color: "var(--red)" }}>−{risk.points} pts</span>
+                          </div>
+                        ))}
+                        {assessment.completeness.missing.length > 0 && (
+                          <p style={{ fontSize: 13, color: "var(--label-body)" }}>
+                            <span style={{ fontWeight: 600, color: "var(--yellow)" }}>Missing data.</span>{" "}
+                            {assessment.completeness.missing.join(", ")} — treated as uncertainty, lowering confidence to {assessment.confidencePercent}%.
+                          </p>
+                        )}
+                        <p style={{ fontSize: 13, fontWeight: 500, color: "var(--label-secondary)" }}>
+                          Condition and title status are never inferred — verify by inspection and history report before an offer.
+                        </p>
+                      </div>
+                    )}
+                  </SectionCard>
+                </motion.div>
+              )}
+
 
               {/* ── Vehicle + provenance ─────────────────────── */}
               <motion.div
@@ -769,38 +809,6 @@ export default function LeadModal({
                 )}
               </motion.div>
 
-              {/* ── Risks & data gaps ────────────────────────── */}
-              {assessment && (
-                <motion.div variants={listItem}>
-                  <SectionCard title="Risks & data gaps" icon={AlertTriangle} iconColor="var(--yellow)">
-                    {assessment.riskFactors.length === 0 && assessment.completeness.missing.length === 0 ? (
-                      <p style={{ fontSize: 13, color: "var(--label-body)" }}>
-                        No risk flags and no missing key fields. Condition and title status still require inspection — Spotr has no data for either.
-                      </p>
-                    ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                        {assessment.riskFactors.map((risk) => (
-                          <div key={risk.label} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13 }}>
-                            <span style={{ color: "var(--label-body)" }}>
-                              <span style={{ fontWeight: 600, color: "var(--red)" }}>{risk.label}.</span> {risk.detail}
-                            </span>
-                            <span className="tabular" style={{ fontWeight: 600, flexShrink: 0, color: "var(--red)" }}>−{risk.points} pts</span>
-                          </div>
-                        ))}
-                        {assessment.completeness.missing.length > 0 && (
-                          <p style={{ fontSize: 13, color: "var(--label-body)" }}>
-                            <span style={{ fontWeight: 600, color: "var(--yellow)" }}>Missing data.</span>{" "}
-                            {assessment.completeness.missing.join(", ")} — treated as uncertainty, lowering confidence to {assessment.confidencePercent}%.
-                          </p>
-                        )}
-                        <p style={{ fontSize: 13, fontWeight: 500, color: "var(--label-secondary)" }}>
-                          Condition and title status are never inferred — verify by inspection and history report before an offer.
-                        </p>
-                      </div>
-                    )}
-                  </SectionCard>
-                </motion.div>
-              )}
             </motion.div>
           )}
 
