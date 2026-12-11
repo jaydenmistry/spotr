@@ -400,8 +400,8 @@ function InventoryContent() {
               style={{ ...inputStyle, cursor: "pointer" }}
             >
               <option value="All" style={{ background: "var(--bg-surface)" }}>All Vehicles</option>
-              <option value="Appreciating" style={{ background: "var(--bg-surface)" }}>Appreciating (Buy Watch)</option>
-              <option value="Depreciating" style={{ background: "var(--bg-surface)" }}>Depreciating (Sell Risk)</option>
+              <option value="Appreciating" style={{ background: "var(--bg-surface)" }}>Projected upward</option>
+              <option value="Depreciating" style={{ background: "var(--bg-surface)" }}>Projected downward</option>
             </select>
           </div>
 

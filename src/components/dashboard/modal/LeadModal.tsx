@@ -12,7 +12,6 @@ import {
   Gauge,
   Hash,
   MapPin,
-  ShieldCheck,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
@@ -24,7 +23,7 @@ import {
   formatDistance,
   formatMiles,
   getVehicleTitle,
-  isVerifiedListing,
+  hasVinAndLink,
   type LeadRecord,
 } from "@/lib/vehicleAnalytics";
 import {
@@ -39,8 +38,8 @@ import { DEFAULT_BUY_BOX, type BuyBoxConfig } from "@/lib/buyBox";
 import type { FeedAction } from "@/lib/feedActions";
 import { assignToggle, type Viewer } from "@/lib/leadAssignee";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
-import { ScoreBreakdown } from "../ScoreBreakdown";
 import { outcomeReasonLabel, parseActivityDetail, type ActivityRecord } from "@/lib/followUp";
+import { ScoreBreakdown } from "../ScoreBreakdown";
 import ActivityTimeline from "./ActivityTimeline";
 import FollowUpPanel from "./FollowUpPanel";
 import RecordOfferForm from "./RecordOfferForm";
@@ -305,7 +304,7 @@ export default function LeadModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead.id, assessmentProp]);
 
-  const verified = isVerifiedListing(lead);
+  const checkable = hasVinAndLink(lead);
   const fixture = isFixtureLead(lead);
   const recColor = assessment ? RECOMMENDATION_COLORS[assessment.recommendation] : "var(--label-secondary)";
   const isWatched = Boolean(lead.watchedAt);
@@ -578,8 +577,8 @@ export default function LeadModal({
                   recommendedMaxOfferLabel={maxOfferOk && assessment ? formatCurrency(assessment.maxOffer.amount) : null}
                   onRecorded={() => setActivityReload((value) => value + 1)}
                 />
-
               </motion.div>
+
               {/* ── Why this score: factors beside the risks ─── */}
               {assessment && (
                 <motion.div
@@ -636,7 +635,7 @@ export default function LeadModal({
                 <SectionCard title="Source & freshness">
                   <DetailRow label="Source" value={fixture ? "Synthetic fixture (demo)" : lead.source || "Unknown"} />
                   <DetailRow
-                    label="Verification"
+                    label="Verify with"
                     value={
                       <span
                         style={{
@@ -647,12 +646,11 @@ export default function LeadModal({
                           padding: "3px 10px",
                           fontSize: 12,
                           fontWeight: 600,
-                          background: verified ? "rgba(var(--green-rgb), 0.14)" : "rgba(var(--yellow-rgb), 0.14)",
-                          color: verified ? "var(--green)" : "var(--yellow)",
+                          background: checkable ? "var(--fill)" : "rgba(var(--yellow-rgb), 0.14)",
+                          color: checkable ? "var(--label)" : "var(--yellow)",
                         }}
                       >
-                        <ShieldCheck style={{ width: 12, height: 12 }} />
-                        {verified ? "Live link + VIN" : "Needs source check"}
+                        {checkable ? "VIN + listing link" : "Needs source check"}
                       </span>
                     }
                   />

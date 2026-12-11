@@ -10,7 +10,8 @@ const MIDDLE = 27;
  * line always means a bigger change.
  */
 export default function ValueTrendGraph({ changePercent }: { changePercent: number }) {
-  const color = changePercent >= 0 ? "var(--green)" : "var(--orange)";
+  // The same 1% band that getVehicleAnalytics() calls flat.
+  const color = changePercent > 0.01 ? "var(--green)" : changePercent < -0.01 ? "var(--orange)" : "var(--label-secondary)";
   const end = MIDDLE - Math.max(-1, Math.min(changePercent / MAX_CHANGE, 1)) * 21;
 
   return (

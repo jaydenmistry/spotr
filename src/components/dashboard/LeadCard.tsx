@@ -1,22 +1,30 @@
 "use client";
 
-import { Clock, ExternalLink, Eye, Gauge, MapPin, ShieldCheck, TrendingDown, TrendingUp } from "lucide-react";
+import { Clock, ExternalLink, Eye, Gauge, MapPin, MoveRight, TrendingDown, TrendingUp } from "lucide-react";
 import Image from "next/image";
 import ValueTrendGraph from "./ValueTrendGraph";
 import {
   formatCurrency,
   formatDistance,
+  formatMiles,
   formatSignedCurrency,
   formatSignedPercent,
   getVehicleTitle,
   getVehicleAnalytics,
-  isVerifiedListing,
+  hasVinAndLink,
   type LeadRecord,
 } from "@/lib/vehicleAnalytics";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
 import { isTerminalStage } from "@/lib/stages";
 import { roundEstimate } from "@/lib/opportunity";
 import { getFollowUpStatus } from "@/lib/followUp";
+
+// The projection comes from fixed rules, so it's worded as one, never as market movement.
+const OUTLOOK = {
+  Appreciating: { label: "Projected up", icon: TrendingUp, color: "var(--green)" },
+  Flat: { label: "Projected flat", icon: MoveRight, color: "var(--label-secondary)" },
+  Depreciating: { label: "Projected down", icon: TrendingDown, color: "var(--orange)" },
+};
 
 export default function LeadCard({
   lead,
@@ -31,14 +39,12 @@ export default function LeadCard({
   now?: Date;
 }) {
   const analytics = getVehicleAnalytics(lead);
-  const isAppreciating = analytics.movement === "Appreciating";
-  const verified = isVerifiedListing(lead);
+  const outlook = OUTLOOK[analytics.movement];
+  const spread = roundEstimate(analytics.fairValueSpread);
   const photoUrl = safePhotoUrl(lead.photo_url);
   // Overdue is the only follow-up state loud enough for a card badge; the
   // shared helper already exempts passed/terminal leads.
   const isOverdue = getFollowUpStatus(lead, now) === "overdue";
-  const TrendIcon = isAppreciating ? TrendingUp : TrendingDown;
-  const trendColor = isAppreciating ? "var(--green)" : "var(--orange)";
 
   return (
     // The whole card opens the dossier for a mouse. The keyboard and screen
@@ -105,8 +111,8 @@ export default function LeadCard({
           {formatCurrency(lead.price)}
         </div>
 
-        {/* Verified badge */}
-        {verified && (
+        {/* Something to check the car against; Spotr doesn't verify it itself. */}
+        {hasVinAndLink(lead) && (
           <div
             style={{
               position: "absolute",
@@ -121,12 +127,11 @@ export default function LeadCard({
               padding: "3px 8px",
               fontSize: 11,
               fontWeight: 600,
-              color: "var(--green)",
-              border: "1px solid rgba(var(--green-rgb), 0.25)",
+              color: "var(--label)",
+              border: "1px solid var(--separator-strong)",
             }}
           >
-            <ShieldCheck style={{ width: 11, height: 11 }} aria-hidden="true" />
-            Verified
+            VIN + link
           </div>
         )}
 
@@ -235,7 +240,7 @@ export default function LeadCard({
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--label-secondary)" }}>
             <Gauge style={{ width: 11, height: 11, color: "var(--label-secondary)", flexShrink: 0 }} />
-            {lead.miles ? new Intl.NumberFormat("en-US").format(lead.miles) : "Unknown"} miles
+            {formatMiles(lead.miles)}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--label-secondary)" }}>
             <MapPin style={{ width: 11, height: 11, color: "var(--label-secondary)", flexShrink: 0 }} />
@@ -271,11 +276,11 @@ export default function LeadCard({
                 padding: "2px 8px",
                 fontSize: 11,
                 fontWeight: 600,
-                background: analytics.dealScore === "Great deal" ? "rgba(var(--green-rgb), 0.15)" : "rgba(var(--tint-rgb), 0.15)",
-                color: analytics.dealScore === "Great deal" ? "var(--green)" : "var(--tint-text)",
+                background: "rgba(var(--tint-rgb), 0.15)",
+                color: "var(--tint-text)",
               }}
             >
-              {analytics.dealScore}
+              Estimate
             </span>
           </div>
 
@@ -283,8 +288,8 @@ export default function LeadCard({
           <div
             style={{
               borderRadius: "var(--radius-sm)",
-              background: "rgba(var(--green-rgb), 0.07)",
-              border: "1px solid rgba(var(--green-rgb), 0.15)",
+              background: spread > 0 ? "rgba(var(--green-rgb), 0.07)" : "var(--fill)",
+              border: `1px solid ${spread > 0 ? "rgba(var(--green-rgb), 0.15)" : "var(--separator)"}`,
               padding: "7px 10px",
               marginBottom: 8,
             }}
@@ -300,10 +305,10 @@ export default function LeadCard({
                 marginTop: 3,
                 fontSize: 11,
                 fontWeight: 600,
-                color: analytics.fairValueSpread >= 0 ? "var(--green)" : "var(--tint-text)",
+                color: spread > 0 ? "var(--green)" : "var(--label-secondary)",
               }}
             >
-              {formatSignedCurrency(roundEstimate(analytics.fairValueSpread))} vs asking · heuristic
+              {formatSignedCurrency(spread)} vs asking · heuristic
             </p>
           </div>
 
@@ -317,10 +322,10 @@ export default function LeadCard({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, color: "var(--label)" }}>
-              <TrendIcon style={{ width: 13, height: 13, color: trendColor }} />
-              {analytics.movement} · projected
+              <outlook.icon style={{ width: 13, height: 13, color: outlook.color }} aria-hidden="true" />
+              {outlook.label} · 12 months
             </div>
-            <span style={{ fontSize: 11, fontWeight: 600, color: trendColor }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: outlook.color }}>
               {formatSignedCurrency(roundEstimate(analytics.projectedChangeDollars))}
             </span>
           </div>

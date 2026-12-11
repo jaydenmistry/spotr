@@ -432,6 +432,17 @@ describe("Inventory Page - Pagination and Auto-Reset", () => {
   });
 });
 
+describe("Inventory Page - Honest labels", () => {
+  it("words estimates as projections, not as verdicts or verified facts", async () => {
+    mockGetLeads([createMockLead("1", { make: "Ferrari", model: "458 Italia", year: 2013, price: 214900, miles: 15900, listingTitle: "Ferrari 458" })]);
+    render(<InventoryPage />);
+    await screen.findByText("Ferrari 458");
+    expect(screen.getByText("Projected up · 12 months")).toBeTruthy();
+    expect(screen.getByText("Spotr estimate (heuristic), not market data")).toBeTruthy();
+    expect(screen.queryByText(/verified|great deal|overpriced|buy watch|sell risk/i)).toBeNull();
+  });
+});
+
 describe("Inventory Page - Empty State", () => {
   it("renders empty state message when no vehicles match active filters", async () => {
     const user = userEvent.setup();

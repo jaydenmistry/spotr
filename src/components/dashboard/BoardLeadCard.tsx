@@ -5,6 +5,7 @@ import Image from "next/image";
 import {
   formatCurrency,
   formatDistance,
+  formatMiles,
   getVehicleTitle,
   type LeadRecord,
 } from "@/lib/vehicleAnalytics";
@@ -273,7 +274,7 @@ export default function BoardLeadCard({
           whiteSpace: "nowrap",
         }}
       >
-        <span>{lead.miles ? `${new Intl.NumberFormat("en-US").format(lead.miles)} mi` : "Miles unknown"}</span>
+        <span>{formatMiles(lead.miles)}</span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
           <MapPin style={{ width: 10, height: 10 }} aria-hidden="true" />
           {formatDistance(lead.distanceMiles)}

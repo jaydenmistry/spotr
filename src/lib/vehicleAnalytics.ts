@@ -7,8 +7,8 @@ export type LeadSortOrder =
   | "Price (High to Low)"
   | "Year (Newest First)"
   | "Mileage (Low to High)"
-  | "Appreciation (High to Low)"
-  | "Depreciation Risk";
+  | "Projected change (High to Low)"
+  | "Projected change (Low to High)";
 
 export interface LeadRecord {
   id: string;
@@ -116,8 +116,8 @@ export const SORT_OPTIONS: LeadSortOrder[] = [
   "Price (High to Low)",
   "Year (Newest First)",
   "Mileage (Low to High)",
-  "Appreciation (High to Low)",
-  "Depreciation Risk",
+  "Projected change (High to Low)",
+  "Projected change (Low to High)",
 ];
 
 const MAKE_ALIASES: Record<string, string[]> = {
@@ -254,7 +254,8 @@ export function getVehicleTitle(lead: Pick<LeadRecord, "year" | "make" | "model"
   return lead.listingTitle || [lead.year, lead.make, lead.model].filter(Boolean).join(" ") || "Untitled vehicle";
 }
 
-export function isVerifiedListing(lead: Pick<LeadRecord, "vin" | "vdp_url" | "photo_url">) {
+/** Whether a buyer has something to check the car against. Spotr itself verifies nothing. */
+export function hasVinAndLink(lead: Pick<LeadRecord, "vin" | "vdp_url">) {
   return Boolean(
     lead.vin &&
       !lead.vin.startsWith("SPOTR-") &&
@@ -301,24 +302,16 @@ export function getVehicleAnalytics(
   const desirabilityPremium = Math.max(Math.min(projectedChangePercent * 0.55, 0.1), -0.08);
   const estimatedMarketValue = price ? Math.round(price * (1 + desirabilityPremium)) : 0;
   const projectedChangeDollars = price ? Math.round(price * projectedChangePercent) : 0;
-  const movement: "Appreciating" | "Depreciating" =
-    projectedChangeDollars >= 0 ? "Appreciating" : "Depreciating";
+  // Within 1% either way is noise in a formula this coarse, so it reads as flat.
+  const movement: "Appreciating" | "Flat" | "Depreciating" =
+    projectedChangePercent > 0.01 ? "Appreciating" : projectedChangePercent < -0.01 ? "Depreciating" : "Flat";
   const fairValueSpread = price ? estimatedMarketValue - price : 0;
-  const fairValueSpreadPercent = price ? fairValueSpread / price : 0;
-  const dealScore =
-    fairValueSpreadPercent > 0.08
-      ? "Great deal"
-      : fairValueSpreadPercent > 0.02
-      ? "Fair deal"
-      : fairValueSpreadPercent < -0.05
-      ? "Overpriced"
-      : "Market price";
+
   return {
     estimatedMarketValue,
     projectedChangeDollars,
     projectedChangePercent,
     fairValueSpread,
-    dealScore,
     movement,
   };
 }
@@ -357,10 +350,10 @@ export function sortLeads(leads: LeadRecord[], sortOrder: LeadSortOrder) {
     if (sortOrder === "Price (High to Low)") return (b.price || 0) - (a.price || 0);
     if (sortOrder === "Mileage (Low to High)") return (a.miles || Number.MAX_VALUE) - (b.miles || Number.MAX_VALUE);
     if (sortOrder === "Year (Newest First)") return (b.year || 0) - (a.year || 0);
-    if (sortOrder === "Appreciation (High to Low)") {
+    if (sortOrder === "Projected change (High to Low)") {
       return getVehicleAnalytics(b).projectedChangeDollars - getVehicleAnalytics(a).projectedChangeDollars;
     }
-    if (sortOrder === "Depreciation Risk") {
+    if (sortOrder === "Projected change (Low to High)") {
       return getVehicleAnalytics(a).projectedChangeDollars - getVehicleAnalytics(b).projectedChangeDollars;
     }
 
