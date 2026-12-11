@@ -59,7 +59,7 @@ export function mapMarketcheckListing(
     source: listing.source || listing.dealer?.website || "Marketcheck",
     vdp_url: listing.vdp_url || null,
     photo_url: safePhotoUrl(listing.media?.photo_links?.[0]),
-    sellerName: listing.dealer?.name || "Listing Seller",
+    sellerName: listing.dealer?.name || null,
     stage: "New Leads",
   };
 }
