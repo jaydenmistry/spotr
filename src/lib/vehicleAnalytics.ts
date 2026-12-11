@@ -352,9 +352,10 @@ export function filterLeads(leads: LeadRecord[], filters: FilterOptions) {
 export function sortLeads(leads: LeadRecord[], sortOrder: LeadSortOrder) {
   return [...leads].sort((a, b) => {
     if (sortOrder === "Distance (Nearest)") return (a.distanceMiles ?? Number.POSITIVE_INFINITY) - (b.distanceMiles ?? Number.POSITIVE_INFINITY);
-    if (sortOrder === "Price (Low to High)") return (a.price || 0) - (b.price || 0);
+    // A missing price or mileage is unknown, not zero, so it sorts last.
+    if (sortOrder === "Price (Low to High)") return (a.price || Number.MAX_VALUE) - (b.price || Number.MAX_VALUE);
     if (sortOrder === "Price (High to Low)") return (b.price || 0) - (a.price || 0);
-    if (sortOrder === "Mileage (Low to High)") return (a.miles || 0) - (b.miles || 0);
+    if (sortOrder === "Mileage (Low to High)") return (a.miles || Number.MAX_VALUE) - (b.miles || Number.MAX_VALUE);
     if (sortOrder === "Year (Newest First)") return (b.year || 0) - (a.year || 0);
     if (sortOrder === "Appreciation (High to Low)") {
       return getVehicleAnalytics(b).projectedChangeDollars - getVehicleAnalytics(a).projectedChangeDollars;
