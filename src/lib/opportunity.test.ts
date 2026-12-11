@@ -196,7 +196,24 @@ describe("recommended max offer", () => {
     expect(a.maxOffer.amount).not.toBeNull();
     expect(a.maxOffer.amount! % 50).toBe(0);
     expect(a.maxOffer.amount!).toBeLessThan(a.estimatedRange!.low);
-    expect(a.maxOffer.cappedByAcquisitionMax).toBe(false);
+    expect(a.maxOffer.cappedBy).toBeNull();
+  });
+
+  it("equals the rows it's built from, to the dollar", () => {
+    for (const price of [18450, 31900, 118500, 214900]) {
+      const { amount, inputs, cappedBy } = assess({ ...completeLead, price }, box({ targetMinGross: 4500 })).maxOffer;
+      if (cappedBy) continue;
+      expect(amount).toBe(
+        inputs.conservativeRetail.value! - inputs.targetGross.value! - inputs.recon.value! - inputs.transport.value! - inputs.uncertaintyBuffer.value!
+      );
+    }
+  });
+
+  it("never recommends offering more than the seller is asking", () => {
+    const ferrari = { ...completeLead, make: "Ferrari", model: "458 Italia", trim: null, year: 2013, price: 214900, miles: 15900 };
+    const { amount, cappedBy } = assess(ferrari, box({ targetMinGross: 1000 })).maxOffer;
+    expect(amount).toBe(214900);
+    expect(cappedBy).toBe("asking");
   });
 
   it("is unavailable with an exact reason when there is no asking price", () => {
@@ -218,7 +235,7 @@ describe("recommended max offer", () => {
   it("caps the offer at acquisitionMax and flags the cap", () => {
     const uncapped = assess(completeLead);
     const capped = assess(completeLead, box({ acquisitionMax: uncapped.maxOffer.amount! - 10000 }));
-    expect(capped.maxOffer.cappedByAcquisitionMax).toBe(true);
+    expect(capped.maxOffer.cappedBy).toBe("acquisition-max");
     expect(capped.maxOffer.amount).toBeLessThan(uncapped.maxOffer.amount!);
   });
 

@@ -291,7 +291,7 @@ export default function OpportunityCard({
           </PriceCell>
           <PriceCell
             label="Max offer"
-            caption={`Spotr estimate${maxOffer.cappedByAcquisitionMax ? " · capped at your max" : ""}`}
+            caption={`Spotr estimate${maxOffer.cappedBy === "acquisition-max" ? " · capped at your max" : maxOffer.cappedBy === "asking" ? " · full asking" : ""}`}
             title={maxOffer.status === "ok" ? maxOffer.inputs.conservativeRetail.note : maxOffer.reason ?? undefined}
           >
             {maxOffer.status === "unavailable" ? (

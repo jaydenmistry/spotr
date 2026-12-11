@@ -59,7 +59,8 @@ export interface MaxOfferResult {
   amount: number | null;
   /** Exact missing/invalid input when unavailable. */
   reason: string | null;
-  cappedByAcquisitionMax: boolean;
+  /** Set when the computed ceiling is higher than anything worth offering. */
+  cappedBy: "asking" | "acquisition-max" | null;
   inputs: {
     conservativeRetail: SourcedValue;
     targetGross: SourcedValue;
@@ -441,7 +442,7 @@ export function getOpportunityAssessment(
       status: "unavailable",
       amount: null,
       reason: "No asking price on the listing — the heuristic estimate is anchored to asking, so no offer ceiling can be computed.",
-      cappedByAcquisitionMax: false,
+      cappedBy: null,
       inputs: offerInputs,
     };
   } else if (!estimatedRange || conservativeRetail.value === null || recon.value === null || transport.value === null || uncertaintyBuffer.value === null) {
@@ -449,28 +450,27 @@ export function getOpportunityAssessment(
       status: "unavailable",
       amount: null,
       reason: "Value estimate unavailable for this listing.",
-      cappedByAcquisitionMax: false,
+      cappedBy: null,
       inputs: offerInputs,
     };
   } else {
+    // A plain sum of the rows shown above it, so it isn't rounded again.
     const ceiling = conservativeRetail.value - targetGross - recon.value - transport.value - uncertaintyBuffer.value;
-    const rounded = roundEstimate(ceiling);
-    if (rounded <= 0) {
+    if (ceiling <= 0) {
       maxOffer = {
         status: "unavailable",
         amount: null,
         reason: `Computed ceiling is ≤ $0 under conservative assumptions (retail low ${usd(conservativeRetail.value)} − target gross ${usd(targetGross)} − recon ${usd(recon.value)} − transport ${usd(transport.value)} − buffer ${usd(uncertaintyBuffer.value)}).`,
-        cappedByAcquisitionMax: false,
+        cappedBy: null,
         inputs: offerInputs,
       };
     } else {
-      const capped = buyBox.acquisitionMax !== null && rounded > buyBox.acquisitionMax;
-      const amount = capped ? roundEstimate(buyBox.acquisitionMax!) : rounded;
+      const amount = Math.min(ceiling, asking, buyBox.acquisitionMax ?? Infinity);
       maxOffer = {
         status: buyBox.acquisitionMin !== null && amount < buyBox.acquisitionMin ? "below-acquisition-range" : "ok",
         amount,
         reason: null,
-        cappedByAcquisitionMax: capped,
+        cappedBy: amount === ceiling ? null : amount === asking ? "asking" : "acquisition-max",
         inputs: offerInputs,
       };
     }

@@ -578,6 +578,7 @@ export default function LeadModal({
                   recommendedMaxOfferLabel={maxOfferOk && assessment ? formatCurrency(assessment.maxOffer.amount) : null}
                   onRecorded={() => setActivityReload((value) => value + 1)}
                 />
+
               </motion.div>
               {/* ── Why this score: factors beside the risks ─── */}
               {assessment && (
@@ -617,7 +618,6 @@ export default function LeadModal({
                   </SectionCard>
                 </motion.div>
               )}
-
 
               {/* ── Vehicle + provenance ─────────────────────── */}
               <motion.div
@@ -716,7 +716,7 @@ export default function LeadModal({
                           <DetailRow label="Est. retail range" value={<span style={{ color: "var(--label-secondary)" }}>Unavailable — no asking price</span>} />
                         )}
                         <MoneyRow label="Reconditioning" sourced={assessment.maxOffer.inputs.recon} />
-                        <MoneyRow label="Transport / fees" sourced={assessment.maxOffer.inputs.transport} />
+                        <MoneyRow label="Transport" sourced={assessment.maxOffer.inputs.transport} />
                         <MoneyRow label="Uncertainty buffer" sourced={assessment.maxOffer.inputs.uncertaintyBuffer} />
                         <MoneyRow label="Target gross (planning)" sourced={assessment.maxOffer.inputs.targetGross} />
 
@@ -759,14 +759,14 @@ export default function LeadModal({
                             <>
                               <p className="t-title2 tabular" style={{ color: "var(--tint-text)" }}>
                                 {formatCurrency(assessment.maxOffer.amount)}
-                                {assessment.maxOffer.cappedByAcquisitionMax && (
+                                {assessment.maxOffer.cappedBy && (
                                   <span style={{ fontSize: 12, fontWeight: 500, color: "var(--label-secondary)", marginLeft: 8, letterSpacing: 0 }}>
-                                    capped at your configured max
+                                    {assessment.maxOffer.cappedBy === "asking" ? "the full asking price" : "capped at your configured max"}
                                   </span>
                                 )}
                               </p>
                               <p style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 4, lineHeight: 1.5 }}>
-                                Conservative retail (low end) − target gross − recon − transport − buffer. Built to protect the gross target under the stated assumptions.
+                                Conservative retail (low end) − target gross − recon − transport − buffer, and never more than asking. Leaves out taxes, title, and auction fees.
                               </p>
                             </>
                           )}
