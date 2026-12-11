@@ -142,6 +142,17 @@ describe("recommendation boundaries", () => {
     expect(a.recommendation).toBe("BUY");
   });
 
+  it("tells the buyer what to offer when paying the asking price misses their target", () => {
+    const a = assess(completeLead, box({ targetMinGross: 5000 }));
+    expect(a.recommendation).toBe("BUY");
+    expect(a.baseProjectedGross!).toBeLessThan(5000);
+    expect(a.recommendationReason).toContain(`offer $${a.maxOffer.amount!.toLocaleString("en-US")} or less to protect your $5,000 target`);
+  });
+
+  it("never gives complete data as the reason to buy a car", () => {
+    expect(assess(completeLead).recommendationReason).not.toMatch(/confidence|freshness/i);
+  });
+
   it("always PASSes an Avoid make regardless of score", () => {
     const a = assess(completeLead, box({ makeRules: [{ make: "Porsche", priority: "Avoid" }] }));
     expect(a.recommendation).toBe("PASS");

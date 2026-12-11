@@ -510,7 +510,10 @@ export function getOpportunityAssessment(
 
   let recommendation: Recommendation;
   let recommendationReason: string;
-  const topBand = [...bands].sort((a, b) => b.points / b.max - a.points / a.max)[0];
+  // Lead with a reason to want the car, not with how complete its data is.
+  const topBand = bands
+    .filter((band) => band.key !== "confidence" && band.key !== "freshness")
+    .sort((a, b) => b.points / b.max - a.points / a.max)[0];
   const topRisk = [...riskFactors].sort((a, b) => b.points - a.points)[0];
 
   if (buyBoxMatch.excluded) {
@@ -521,7 +524,13 @@ export function getOpportunityAssessment(
     recommendationReason = `Projected gross is negative (${usd(baseProjectedGross)}) under base-case assumptions.`;
   } else if (finalOpportunityScore >= 70 && confidenceTier !== "Low" && maxOffer.status === "ok") {
     recommendation = "BUY";
-    recommendationReason = `${topBand.label} leads (${topBand.points}/${topBand.max})${baseProjectedGross !== null ? ` with ${usd(baseProjectedGross)} projected base-case gross` : ""}; ${confidenceTier.toLowerCase()} confidence and offer ceiling within the acquisition band.`;
+    recommendationReason = `${topBand.label} leads (${topBand.points}/${topBand.max}).${
+      baseProjectedGross === null || maxOffer.amount === null
+        ? ""
+        : baseProjectedGross >= targetGross
+        ? ` Buying at asking projects ${usd(baseProjectedGross)} gross against your ${usd(targetGross)} target.`
+        : ` Buying at asking projects ${usd(baseProjectedGross)} gross, so offer ${usd(maxOffer.amount)} or less to protect your ${usd(targetGross)} target.`
+    }`;
   } else if (finalOpportunityScore >= 55 || (finalOpportunityScore >= 70 && (confidenceTier === "Low" || maxOffer.status !== "ok"))) {
     recommendation = "INVESTIGATE";
     recommendationReason =
