@@ -16,8 +16,17 @@ describe("clientIp", () => {
   it("tells visitors apart behind Cloudflare, where they share an edge address", () => {
     const through = (visitor: string) => new Headers({ "x-forwarded-for": "172.70.34.12", "cf-connecting-ip": visitor });
     expect(clientIp(through("198.51.100.20"))).toBe("198.51.100.20");
-    expect(clientIp(through("2001:db8::7"))).toBe("2001:db8::7");
+    expect(clientIp(through("2001:db8:0:1::7"))).not.toBe(clientIp(through("2001:db8:0:2::7")));
     expect(clientIp(new Headers({ "x-forwarded-for": "2a06:98c0:3600::103", "cf-connecting-ip": "198.51.100.21" }))).toBe("198.51.100.21");
+  });
+
+  it("counts a whole IPv6 network as one visitor, however it's written", () => {
+    const from = (address: string) => clientIp(new Headers({ "x-forwarded-for": address }));
+    expect(from("2001:db8:a:b:1:2:3:4")).toBe("2001:db8:a:b::/64");
+    expect(from("2001:0DB8:000A:000b::9")).toBe("2001:db8:a:b::/64");
+    expect(from("2001:db8::7")).toBe("2001:db8:0:0::/64");
+    expect(from("::1")).toBe("0:0:0:0::/64");
+    expect(from("::ffff:203.0.113.7")).toBe("203.0.113.7");
   });
 
   it("ignores a Cloudflare header sent by someone who isn't Cloudflare", () => {

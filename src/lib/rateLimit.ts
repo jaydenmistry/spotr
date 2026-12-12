@@ -33,7 +33,7 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   return window.count <= limit;
 }
 
-// Cloudflare's published edge addresses: https://www.cloudflare.com/ips/
+// Cloudflare's published edge addresses, as of December 2026: https://www.cloudflare.com/ips/
 const CLOUDFLARE_RANGES = [
   "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
   "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
@@ -49,6 +49,21 @@ for (const range of CLOUDFLARE_RANGES) {
 function isCloudflare(address: string): boolean {
   const family = isIP(address);
   return family !== 0 && cloudflare.check(address, family === 6 ? "ipv6" : "ipv4");
+}
+
+/**
+ * One internet customer usually gets a whole IPv6 /64, so counting single
+ * addresses would hand them a fresh limit for every one of the 2^64.
+ */
+function limitKey(address: string): string {
+  const ipv4 = address.replace(/^::ffff:(?=\d+\.)/i, ""); // IPv4 written as IPv6
+  if (isIP(ipv4) !== 6) return ipv4;
+  // The URL parser writes every spelling of an address the same way.
+  const [head, tail] = new URL(`http://[${address}]`).hostname.slice(1, -1).split("::");
+  const start = head ? head.split(":") : [];
+  const end = tail ? tail.split(":") : [];
+  const groups = [...start, ...Array<string>(8 - start.length - end.length).fill("0"), ...end];
+  return `${groups.slice(0, 4).join(":")}::/64`;
 }
 
 export function clientIp(headers: Headers | Record<string, string | string[] | undefined>): string {
@@ -69,5 +84,5 @@ export function clientIp(headers: Headers | Record<string, string | string[] | u
   // reaches the server directly could send that header too, so it only counts
   // when the request came from one of Cloudflare's own addresses.
   const visitor = get("cf-connecting-ip");
-  return visitor && isIP(visitor) && isCloudflare(seen) ? visitor : seen;
+  return limitKey(visitor && isIP(visitor) && isCloudflare(seen) ? visitor : seen);
 }
