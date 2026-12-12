@@ -234,17 +234,30 @@ async function getSuppressedVins(vins: string[]) {
   return suppressed;
 }
 
-async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
-  const vins = leadsData.map((lead) => lead.vin).filter((vin): vin is string => Boolean(vin));
-  const existing = await getExistingLeads(vins);
-  const newByVin = new Map<string, Prisma.LeadCreateManyInput>();
-  const changedByVin = new Map<string, { price?: number; miles?: number }>();
+/**
+ * Rows to write, a hundred at a time, minus sellers who asked to be removed.
+ * Each batch is checked right before it's written, so a deletion request
+ * handled while a long pull is saving still takes effect for the rest of it.
+ */
+async function* writableBatches<Row>(rows: [vin: string, row: Row][]) {
+  for (let index = 0; index < rows.length; index += 100) {
+    const batch = rows.slice(index, index + 100);
+    const suppressed = await getSuppressedVins(batch.map(([vin]) => vin));
+    yield batch.filter(([vin]) => !suppressed.has(vin.toUpperCase()));
+  }
+}
 
-  leadsData.forEach((lead) => {
-    if (!lead.vin) return;
-    const known = existing.get(lead.vin);
+async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
+  // One entry per car; a car listed twice in a pull keeps its last listing.
+  const pulled = new Map(leadsData.filter((lead) => lead.vin).map((lead) => [lead.vin as string, lead]));
+  const existing = await getExistingLeads(Array.from(pulled.keys()));
+  const newLeads: [string, Prisma.LeadCreateManyInput][] = [];
+  const changedLeads: [string, { price?: number; miles?: number }][] = [];
+
+  pulled.forEach((lead, vin) => {
+    const known = existing.get(vin);
     if (!known) {
-      newByVin.set(lead.vin, lead);
+      newLeads.push([vin, lead]);
       return;
     }
     // A value the provider left out this time says nothing, so it never overwrites one we have.
@@ -252,34 +265,26 @@ async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
       ...(lead.price && lead.price !== known.price ? { price: lead.price } : {}),
       ...(lead.miles && lead.miles !== known.miles ? { miles: lead.miles } : {}),
     };
-    if (Object.keys(changes).length > 0) changedByVin.set(lead.vin, changes);
+    if (Object.keys(changes).length > 0) changedLeads.push([vin, changes]);
   });
 
-  const newLeads = Array.from(newByVin.values());
   let saved = 0;
-
-  for (let index = 0; index < newLeads.length; index += 100) {
-    // Checked per chunk, right before writing, so a deletion request handled
-    // while a long pull is saving still takes effect for the rest of it.
-    const candidates = newLeads.slice(index, index + 100);
-    const suppressed = await getSuppressedVins(candidates.map((lead) => lead.vin as string));
-    const chunk = candidates.filter((lead) => !suppressed.has((lead.vin as string).toUpperCase()));
-    await prisma.$transaction(chunk.map((data) => prisma.lead.create({ data })));
-    saved += chunk.length;
+  for await (const batch of writableBatches(newLeads)) {
+    await prisma.$transaction(batch.map(([, data]) => prisma.lead.create({ data })));
+    saved += batch.length;
   }
 
   // Price drops are the reason to watch a car. Closed deals keep the numbers
-  // they closed on.
-  const changed = Array.from(changedByVin);
-  for (let index = 0; index < changed.length; index += 100) {
-    await prisma.$transaction(
-      changed
-        .slice(index, index + 100)
-        .map(([vin, data]) => prisma.lead.updateMany({ where: { vin, stage: { notIn: TERMINAL_STAGES } }, data }))
+  // they closed on, so the count comes from the rows that really changed.
+  let updated = 0;
+  for await (const batch of writableBatches(changedLeads)) {
+    const results = await prisma.$transaction(
+      batch.map(([vin, data]) => prisma.lead.updateMany({ where: { vin, stage: { notIn: TERMINAL_STAGES } }, data }))
     );
+    updated += results.reduce((sum, { count }) => sum + count, 0);
   }
 
-  return { saved, updated: changed.length };
+  return { saved, updated };
 }
 
 export async function POST(request: Request) {

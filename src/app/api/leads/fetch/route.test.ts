@@ -12,9 +12,9 @@ vi.mock("axios", async (importOriginal) => {
 });
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
-    lead: { findMany: vi.fn(), create: vi.fn((args: unknown) => args), updateMany: vi.fn((args: unknown) => args) },
+    lead: { findMany: vi.fn(), create: vi.fn((args: unknown) => args), updateMany: vi.fn() },
     suppressedVin: { findMany: vi.fn() },
-    $transaction: vi.fn(async (ops: unknown[]) => ops),
+    $transaction: vi.fn((operations: unknown[]) => Promise.all(operations)),
   },
 }));
 
@@ -51,6 +51,7 @@ beforeEach(() => {
   });
   (prisma.lead.findMany as Mock).mockResolvedValue([{ vin: "dupe1", price: 20000, miles: 40000 }]);
   (prisma.suppressedVin.findMany as Mock).mockResolvedValue([{ vin: "OPTOUT1" }]);
+  (prisma.lead.updateMany as Mock).mockResolvedValue({ count: 1 });
 });
 
 describe("POST /api/leads/fetch", () => {
@@ -85,6 +86,27 @@ describe("POST /api/leads/fetch", () => {
       where: { vin: "dupe1", stage: { notIn: ["Acquired", "Lost"] } },
       data: { price: 18500 },
     });
+  });
+
+  it("doesn't count a closed deal it left alone as updated", async () => {
+    (axios.get as Mock).mockResolvedValue({ data: { num_found: 1, listings: [listing("dupe1", { price: 18500 })] } });
+    (prisma.lead.updateMany as Mock).mockResolvedValue({ count: 0 });
+    const body = await (await pull()).json();
+    expect(body.updated).toBe(0);
+    expect(body.message).not.toContain("updated");
+  });
+
+  it("leaves a suppressed seller's car alone even if it's still stored", async () => {
+    (axios.get as Mock).mockResolvedValue({ data: { num_found: 1, listings: [listing("optout1", { price: 18500 })] } });
+    (prisma.lead.findMany as Mock).mockResolvedValue([{ vin: "optout1", price: 20000, miles: 40000 }]);
+    expect(await (await pull()).json()).toMatchObject({ count: 0, updated: 0 });
+    expect(prisma.lead.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("saves a car listed twice in one pull once, with its last price", async () => {
+    (axios.get as Mock).mockResolvedValue({ data: { num_found: 2, listings: [listing("NEW1"), listing("NEW1", { price: 17900 })] } });
+    expect(await (await pull()).json()).toMatchObject({ count: 1 });
+    expect((prisma.lead.create as Mock).mock.calls.map(([args]) => args.data.price)).toEqual([17900]);
   });
 
   it("never replaces a known price or mileage with a missing one", async () => {
