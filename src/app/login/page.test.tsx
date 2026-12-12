@@ -17,7 +17,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 import LoginPage from "./page";
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/login");
+});
 
 describe("LoginPage reliability", () => {
   it("starts with empty email and password fields", () => {
@@ -61,7 +64,6 @@ describe("LoginPage reliability", () => {
     await user.type(screen.getByLabelText("Password"), "s3cret-typed");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/inventory"));
-    window.history.replaceState(null, "", "/login");
   });
 
   it("explains when there were too many attempts", async () => {

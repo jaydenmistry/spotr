@@ -15,7 +15,7 @@ describe("afterLogin", () => {
   });
 
   it("never leaves the app", () => {
-    for (const url of [null, "", "https://evil.example/dashboard", "//evil.example", "/\\evil.example", "/dashboard.evil.example", "/login", "javascript:alert(1)"]) {
+    for (const url of [null, "", "https://evil.example/dashboard", "//evil.example", "/\\evil.example", "/dashboard.evil.example", "/login", "/dashboard/../api/auth/signout", "/dashboard/%2e%2e/login", "http://[", "javascript:alert(1)"]) {
       expect(afterLogin(url)).toBe("/dashboard");
     }
   });

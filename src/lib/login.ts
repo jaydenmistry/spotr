@@ -11,5 +11,14 @@ export function loginErrorMessage(code: string): string {
 
 /** Back to the page that sent you to sign in, but only if it's inside the app. */
 export function afterLogin(callbackUrl: string | null | undefined): string {
-  return callbackUrl && /^\/dashboard(?:[/?#]|$)/.test(callbackUrl) ? callbackUrl : "/dashboard";
+  try {
+    // Resolved the way the browser will, so "//elsewhere" and "/dashboard/../x" can't slip through.
+    const url = new URL(callbackUrl ?? "", "http://spotr.invalid");
+    if (url.origin === "http://spotr.invalid" && /^\/dashboard(\/|$)/.test(url.pathname)) {
+      return url.pathname + url.search + url.hash;
+    }
+  } catch {
+    // Not a URL at all.
+  }
+  return "/dashboard";
 }
