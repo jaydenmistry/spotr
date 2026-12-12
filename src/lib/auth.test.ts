@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import bcrypt from "bcryptjs";
 import type { JWT } from "next-auth/jwt";
 
 const findUnique = vi.fn();
@@ -12,6 +13,25 @@ const jwt = (token: JWT, user?: { id: string; role?: "admin" | "member"; session
   authOptions.callbacks!.jwt!({ token, user, account: null } as any);
 
 beforeEach(() => findUnique.mockReset());
+
+describe("sign-in", () => {
+  const signIn = (email: string, password: string) =>
+    (authOptions.providers[0] as any).options.authorize({ email, password }, { headers: { "x-forwarded-for": "203.0.113.50" } });
+
+  it("checks a password even when the email has no account", async () => {
+    const compare = vi.spyOn(bcrypt, "compare");
+    findUnique.mockResolvedValue(null);
+    await expect(signIn("nobody@example.com", "no account")).resolves.toBeNull();
+    expect(compare).toHaveBeenCalledOnce();
+  });
+
+  it("accepts the right password and rejects the wrong one", async () => {
+    findUnique.mockResolvedValue({ id: "u1", email: "buyer@example.com", password: bcrypt.hashSync("right-one", 4), role: "member", sessionVersion: 0 });
+    await expect(signIn("Buyer@Example.com ", "right-one")).resolves.toMatchObject({ id: "u1", role: "member" });
+    expect(findUnique).toHaveBeenCalledWith({ where: { email: "buyer@example.com" } });
+    await expect(signIn("buyer@example.com", "wrong-one")).resolves.toBeNull();
+  });
+});
 
 describe("jwt callback", () => {
   it("stamps role and sessionVersion at sign-in without a lookup", async () => {

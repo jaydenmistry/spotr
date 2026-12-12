@@ -11,6 +11,10 @@ const LOGIN_ATTEMPTS_PER_WINDOW = 10;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 
+// Checked when the email doesn't exist, so the response takes as long as it
+// does for a real account and the timing doesn't reveal which emails have one.
+const NO_ACCOUNT_HASH = bcrypt.hashSync("no account", 10);
+
 export const authOptions: AuthOptions = {
   providers: [
     CredentialsProvider({
@@ -35,12 +39,8 @@ export const authOptions: AuthOptions = {
           },
         });
 
-        if (!user) {
-          return null;
-        }
-
-        const passwordValid = await bcrypt.compare(credentials.password, user.password);
-        if (!passwordValid) {
+        const passwordValid = await bcrypt.compare(credentials.password, user?.password ?? NO_ACCOUNT_HASH);
+        if (!user || !passwordValid) {
           return null;
         }
 
