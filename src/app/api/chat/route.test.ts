@@ -51,8 +51,8 @@ vi.mock("@/lib/db/prisma", () => ({
 
 const gemini = vi.fn();
 const reply = (text: string) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
-/** What the model was sent, minus the two opening instruction turns. */
-const sentToModel = () => JSON.parse(gemini.mock.calls[0][1].body).contents.slice(2).map((turn: { parts: { text: string }[] }) => turn.parts[0].text);
+const sentToModel = (): { system_instruction: { parts: { text: string }[] }; contents: { role: string; parts: { text: string }[] }[] } =>
+  JSON.parse(gemini.mock.calls[0][1].body);
 
 const send = (message: string) =>
   POST(new Request("http://localhost:3000/api/chat", { method: "POST", body: JSON.stringify({ leadId: "lead-1", message }) }));
@@ -94,11 +94,20 @@ describe("Chat API Route (/api/chat)", () => {
       (orderBy.createdAt === "desc" ? [...history].reverse() : history).slice(0, take)
     );
     await send("What's the lowest you'd take?");
-    const turns = sentToModel();
+    const { contents } = sentToModel();
+    const turns = contents.map((turn) => turn.parts[0].text);
     expect(turns.at(-1)).toBe("What's the lowest you'd take?");
-    expect(turns.at(-2)).toBe("turn 30");
-    expect(turns).toHaveLength(12);
-    expect(turns[0]).toBe("turn 20");
+    expect(turns).toEqual([...Array.from({ length: 11 }, (_, i) => `turn ${i + 20}`), "What's the lowest you'd take?"]);
+  });
+
+  it("sends alternating turns that start with the buyer, with the instructions kept apart", async () => {
+    const saved = [["seller", "Hi, I'm selling the 911."], ["user", "Still available?"], ["seller", "It is."]];
+    (prisma.message.findMany as Mock).mockResolvedValue(saved.map(([role, content], i) => ({ role, content, createdAt: new Date(i) })).reverse());
+    await send("Any accidents?");
+    const { contents, system_instruction } = sentToModel();
+    expect(contents.map((turn) => turn.role)).toEqual(["user", "model", "user"]);
+    expect(contents[0].parts[0].text).toBe("Still available?");
+    expect(system_instruction.parts[0].text).toContain("You are roleplaying as");
   });
 
   it("reports a failed reply instead of inventing one, and saves nothing", async () => {

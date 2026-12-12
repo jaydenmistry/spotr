@@ -15,28 +15,17 @@ const CHAT_CONTEXT_MESSAGES = 12;
 const PREFERRED_MODELS = [
   "models/gemini-3.6-flash",
   "models/gemini-flash-latest",
-  "models/gemini-2.0-flash",
 ];
 
 async function callGeminiApi(
+  apiKey: string,
   systemPrompt: string,
   conversation: Array<{ role: "user" | "seller"; text: string }>
 ) {
-  // Format history for Gemini API
-  const contents = [
-    {
-      role: "user",
-      parts: [{ text: `[SYSTEM INSTRUCTION]\n${systemPrompt}` }],
-    },
-    {
-      role: "model",
-      parts: [{ text: "Understood. I am ready to roleplay as the car seller." }],
-    },
-    ...conversation.map((msg) => ({
-      role: msg.role === "user" ? "user" : "model",
-      parts: [{ text: msg.text }],
-    })),
-  ];
+  const contents = conversation.map((msg) => ({
+    role: msg.role === "user" ? "user" : "model",
+    parts: [{ text: msg.text }],
+  }));
 
   let lastError: Error | null = null;
 
@@ -47,8 +36,8 @@ async function callGeminiApi(
         {
           method: "POST",
           // Key in a header, not the URL, so it never lands in proxy/access logs.
-          headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY ?? "" },
-          body: JSON.stringify({ contents }),
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({ system_instruction: { parts: [{ text: systemPrompt }] }, contents }),
         }
       );
 
@@ -194,11 +183,15 @@ export async function POST(request: Request) {
       orderBy: { createdAt: "desc" },
       take: CHAT_CONTEXT_MESSAGES - 1,
     });
+    const history = recent.reverse().map((m) => ({
+      role: m.role === "user" ? ("user" as const) : ("seller" as const),
+      text: m.content,
+    }));
+    // Gemini wants turns to alternate, starting with the user, so drop the
+    // seller's greeting (or a reply whose question fell outside the window).
+    const firstUserTurn = history.findIndex((turn) => turn.role === "user");
     const conversation = [
-      ...recent.reverse().map((m) => ({
-        role: m.role === "user" ? ("user" as const) : ("seller" as const),
-        text: m.content,
-      })),
+      ...(firstUserTurn === -1 ? [] : history.slice(firstUserTurn)),
       { role: "user" as const, text },
     ];
 
@@ -226,7 +219,7 @@ Guidelines:
     // half-finished exchange behind and the buyer can just send again.
     let reply: string;
     try {
-      reply = await callGeminiApi(systemPrompt, conversation);
+      reply = await callGeminiApi(GEMINI_API_KEY, systemPrompt, conversation);
     } catch (aiError) {
       console.error("Gemini API error:", aiError);
       return NextResponse.json({ error: "The simulated seller can't reply right now. Please try again in a moment." }, { status: 502 });
