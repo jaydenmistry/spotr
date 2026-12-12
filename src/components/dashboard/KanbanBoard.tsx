@@ -375,9 +375,11 @@ export default function KanbanBoard({
                         type="button"
                         className="btn btn-sm btn-secondary pressable"
                         style={{ width: "100%", margin: "4px 0 8px" }}
+                        aria-label={`Show ${Math.min(COLUMN_PAGE, hiddenCount)} more in ${stage}, ${hiddenCount} hidden`}
                         onClick={() => setColumnLimits((current) => ({ ...current, [stage]: limit + COLUMN_PAGE }))}
                       >
-                        Show {Math.min(COLUMN_PAGE, hiddenCount)} more of {hiddenCount.toLocaleString("en-US")}
+                        Show {Math.min(COLUMN_PAGE, hiddenCount)} more
+                        <span style={{ fontWeight: 500, color: "var(--label-secondary)" }}>{hiddenCount.toLocaleString("en-US")} hidden</span>
                       </button>
                     )}
                   </div>

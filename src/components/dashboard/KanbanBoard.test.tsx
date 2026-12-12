@@ -166,9 +166,9 @@ describe("KanbanBoard with a full pull", () => {
   it("draws one page of cards per column and adds more on request", async () => {
     const user = userEvent.setup();
     renderBoard(vi.fn(), manyLeads);
-    await user.click(await screen.findByRole("button", { name: "Show 40 more of 55" }));
+    await user.click(await screen.findByRole("button", { name: "Show 40 more in New Leads, 55 hidden" }));
     expect(cards()).toHaveLength(80);
-    await user.click(screen.getByRole("button", { name: "Show 15 more of 15" }));
+    await user.click(screen.getByRole("button", { name: "Show 15 more in New Leads, 15 hidden" }));
     expect(cards()).toHaveLength(95);
     expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
   });
