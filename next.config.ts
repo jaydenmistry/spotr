@@ -62,9 +62,10 @@ const nextConfig: NextConfig = {
         ? [
             { source: "/((?!(?:dashboard|login)(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] },
             // no-transform stops Cloudflare from adding its analytics script to
-            // our pages, which the CSP would block with a console error. The
-            // rest is what Next sends for prerendered pages.
-            { source: "/((?!api/|_next/|photos/|(?:dashboard|login)(?:/|$)).*)", headers: [{ key: "Cache-Control", value: "public, s-maxage=31536000, no-transform" }] },
+            // our pages, which the CSP would block with a console error. Pages
+            // only (nothing with a file extension): files keep Next's own
+            // headers, and missing pages are never cached.
+            { source: "/((?!api/|_next/|(?:dashboard|login)(?:/|$)|.*\\.).*)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate, no-transform" }] },
             { source: "/photos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
           ]
         : []),

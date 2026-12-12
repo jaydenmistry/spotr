@@ -97,6 +97,15 @@ test("every dashboard page has its own tab title", async ({ page }) => {
   }
 });
 
+test("cache headers: pages stay fresh, and nothing missing is remembered", async ({ request }) => {
+  const cacheControl = async (path: string) => (await request.get(path)).headers()["cache-control"];
+  // no-transform keeps Cloudflare from injecting a script the CSP would block.
+  for (const path of ["/", "/privacy", "/login"]) expect(await cacheControl(path)).toContain("no-transform");
+  for (const path of ["/", "/robots.txt", "/sitemap.xml"]) expect(await cacheControl(path)).not.toMatch(/s-maxage|max-age=[1-9]/);
+  for (const path of ["/no-such-page", "/photos/no-such-photo.avif"]) expect(await cacheControl(path)).toContain("no-store");
+  expect(await cacheControl("/photos/ferrari-458-960.webp")).toContain("max-age=2592000");
+});
+
 test("strict CSP: signed-in pages and login run with no policy violations", async ({ page, browser }) => {
   const violations: string[] = [];
   const watch = (p: typeof page) =>
