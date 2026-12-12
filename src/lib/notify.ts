@@ -1,4 +1,8 @@
+import { rateLimit } from "@/lib/rateLimit";
 import { SITE_URL } from "@/lib/site";
+
+/** Every email links to the same inbox, so a burst of requests only needs a few. */
+const MAX_EMAILS_PER_HOUR = 4;
 
 /**
  * Emails the team that someone asked for access, through Resend. Off unless
@@ -9,6 +13,7 @@ export async function notifyAccessRequest(): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.ACCESS_REQUEST_EMAIL;
   if (!apiKey || !to) return;
+  if (!rateLimit("access-request-email", MAX_EMAILS_PER_HOUR, 60 * 60 * 1000)) return;
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const rateLimit = vi.fn(() => true);
+vi.mock("@/lib/rateLimit", () => ({ rateLimit: () => rateLimit() }));
+
 import { notifyAccessRequest } from "./notify";
 
 const fetchMock = vi.fn();
@@ -36,5 +40,13 @@ describe("notifyAccessRequest", () => {
     vi.stubEnv("ACCESS_REQUEST_EMAIL", "owner@example.com");
     fetchMock.mockResolvedValue(new Response("{}", { status: 403 }));
     await expect(notifyAccessRequest()).rejects.toThrow("403");
+  });
+
+  it("stops emailing when requests flood in", async () => {
+    vi.stubEnv("RESEND_API_KEY", "key");
+    vi.stubEnv("ACCESS_REQUEST_EMAIL", "owner@example.com");
+    rateLimit.mockReturnValueOnce(false);
+    await notifyAccessRequest();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
