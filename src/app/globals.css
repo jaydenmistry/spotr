@@ -378,6 +378,7 @@ input, textarea, select, button {
 
 /* ── Keyboard focus ───────────────────────────────────────── */
 button:focus-visible,
+summary:focus-visible,
 a:focus-visible,
 select:focus-visible,
 input:focus-visible,
@@ -820,6 +821,9 @@ input[type="range"] { accent-color: var(--tint); }
     background-color 240ms ease,
     box-shadow 240ms ease;
 }
+.lp-nav-links { display: flex; gap: 4px; }
+@media (max-width: 719px) { .lp-nav-links { display: none; } }
+@media (max-width: 519px) { .lp-nav-signin { display: none; } }
 .lp-nav[data-floating="true"] {
   max-width: 920px;
   margin-top: 10px;

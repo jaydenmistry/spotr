@@ -39,7 +39,7 @@ export function SiteNav({ overDark = false }: { overDark?: boolean }) {
         <Link href="/" aria-label="Spotr home" className="pressable" style={{ textDecoration: "none" }}>
           <SpotrLogo size={30} />
         </Link>
-        <div className="hide-compact" style={{ display: "flex", gap: 4 }}>
+        <div className="lp-nav-links">
           {NAV_LINKS.map((link) => (
             <Link key={link.href} href={link.href} className="pressable hover-fill hover-label" style={{ padding: "7px 12px", borderRadius: 999, fontSize: 14, fontWeight: 500, color: "var(--label-secondary)", textDecoration: "none" }}>
               {link.label}
@@ -50,7 +50,7 @@ export function SiteNav({ overDark = false }: { overDark?: boolean }) {
           <div style={{ width: 64 }}>
             <ThemeToggle label={false} />
           </div>
-          <Link href="/login" className="btn btn-sm btn-plain pressable hide-compact">Sign in</Link>
+          <Link href="/login" className="btn btn-sm btn-plain pressable lp-nav-signin">Sign in</Link>
           <Link href="/request-access" className="btn btn-sm btn-primary pressable">
             Request access
           </Link>
