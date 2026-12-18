@@ -19,10 +19,11 @@ export default function DataSourcesPage() {
       <p>
         Spotr pulls active vehicle listings from <strong>Marketcheck</strong>, a licensed automotive data provider,
         through its official API. Your team chooses the search area (ZIP code and radius) and how many listings to pull.
-        Listings are de-duplicated by VIN.
+        Most of them are dealers&apos; own inventory, and Spotr doesn&apos;t confirm who the seller is. Listings are
+        de-duplicated by VIN.
       </p>
       <p>
-        Each listing shows its <strong>source</strong>, a link to the original listing when one is available, and when
+        The feed and the dossier show each listing&apos;s <strong>source</strong>, a link to the original listing when one is available, and when
         Spotr found it. &ldquo;Found by Spotr&rdquo; is the date we ingested the listing — not how long the vehicle has
         been for sale.
       </p>

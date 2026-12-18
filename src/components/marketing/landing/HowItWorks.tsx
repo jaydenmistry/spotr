@@ -14,7 +14,7 @@ const STEPS = [
   {
     eyebrow: "Define",
     title: "Tell Spotr what your desk buys.",
-    copy: "Set years, mileage, price band, and which makes matter. Every car is ranked against it. Change it, and the feed re-ranks.",
+    copy: "Set years, mileage, price band, and which makes matter. Every car in your feed is scored against it. Change it, and the feed re-ranks.",
     visual: <BuyBoxCard />,
   },
   {
@@ -143,9 +143,9 @@ function DossierCard() {
   ];
   return (
     <>
-      <div className="story-photo">
+      <div className="story-photo" data-theme="dark">
         <CarPhoto photo={photo} sizes="(max-width: 900px) 100vw, 560px" />
-        <div data-theme="dark">
+        <div>
           <p className="t-headline">{lead.listingTitle}</p>
           <p className="tabular">Asking {formatCurrency(lead.price)}</p>
         </div>

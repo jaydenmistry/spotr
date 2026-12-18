@@ -32,8 +32,8 @@ export function Features() {
               <Check size={14} /> Book the inspection <span>done</span>
             </li>
           </ul>
-          <h3 className="t-title3">Follow-ups that find you</h3>
-          <p>Every deal has a next step and a due date. Late ones rise to the top.</p>
+          <h3 className="t-title3">Late follow-ups come first</h3>
+          <p>Give each deal a next step and a due date. Overdue ones lead the list when you sign in.</p>
         </article>
 
         <article className="tile lp-reveal">
@@ -64,7 +64,7 @@ export function Features() {
               <StickyNote size={14} /> Note added
             </li>
             <li data-tone="green">
-              <Check size={14} /> Recorded offer of $108,000
+              <Check size={14} /> Recorded offer of $112,000
             </li>
           </ul>
           <h3 className="t-title3">A record of every decision</h3>

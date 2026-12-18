@@ -57,7 +57,7 @@
 .story-photo img { object-position: 50% 78%; }
 .story-photo > div { position: absolute; inset: auto 0 0; padding: 50px 24px 14px; background: linear-gradient(to top, rgba(8, 7, 14, 0.9), transparent); }
 .story-photo > div > p:last-child { font-size: 13px; color: var(--label-body); }
-.story-photo > .sample-tag { position: absolute; top: 14px; right: 14px; color: #ffd60a; background: rgba(8, 7, 14, 0.7); }
+.story-photo > .sample-tag { position: absolute; top: 14px; right: 14px; background: rgba(8, 7, 14, 0.7); }
 .story-photo + .story-rows > div { padding: 10px 0; }
 .story-rows > .story-total { padding-top: 13px; border-bottom: 0; }
 .story-total dt { font-weight: 600; color: var(--label); }

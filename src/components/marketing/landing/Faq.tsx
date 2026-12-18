@@ -7,7 +7,7 @@ const FAQS = [
   },
   {
     q: "Where do the listings come from?",
-    a: "From a licensed vehicle-data provider, through its official API. Spotr does not scrape marketplaces, automate logins, or work around any site's terms. Each listing shows its source and when Spotr found it.",
+    a: "From a licensed vehicle-data provider, through its official API. Spotr does not scrape marketplaces, automate logins, or work around any site's terms. The feed shows each listing's source and when Spotr found it.",
   },
   {
     q: "Are the scores and values real appraisals?",

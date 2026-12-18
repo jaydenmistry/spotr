@@ -18,8 +18,8 @@ export function Hero() {
             <span className="hero-line lp-gradient-text">Buy it right.</span>
           </h1>
           <p className="hero-lede">
-            Spotr ranks vehicle listings against what your desk actually buys, shows the math behind every number, and keeps each deal
-            moving until it&apos;s on your lot.
+            Spotr ranks vehicle listings against what your desk actually buys, shows the math behind every score, and tracks each deal
+            until it&apos;s on your lot.
           </p>
           <div className="hero-actions">
             <Link href="/request-access" className="btn btn-lg btn-primary pressable">

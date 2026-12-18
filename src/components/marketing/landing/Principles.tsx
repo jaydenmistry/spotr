@@ -14,7 +14,7 @@ const PRINCIPLES: { icon: LucideIcon; title: string; copy: string }[] = [
   {
     icon: ShieldCheck,
     title: "Sourced the right way.",
-    copy: "Listings come through a licensed provider's official API, with the source shown on each one.",
+    copy: "Listings come through a licensed provider's official API. The feed and the dossier show each one's source.",
   },
 ];
 
