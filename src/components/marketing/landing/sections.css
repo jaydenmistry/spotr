@@ -1,16 +1,3 @@
-/* ── Shared section behavior ───────────────────────────────── */
-/* Skip layout and paint for sections far below the fold until they're near. The
-   estimates are their real heights, so the scrollbar doesn't jump. */
-#product, #faq, .closing-section { content-visibility: auto; contain-intrinsic-size: auto var(--estimate); }
-#product { --estimate: 914px; }
-#faq { --estimate: 702px; }
-.closing-section { --estimate: 680px; }
-@media (max-width: 900px) {
-  #product { --estimate: 1756px; }
-  #faq { --estimate: 776px; }
-  .closing-section { --estimate: 749px; }
-}
-
 /* Sections rise as they scroll in. Browsers without scroll timelines just show them. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
