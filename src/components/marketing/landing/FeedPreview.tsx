@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronsUpDown, RotateCcw } from "lucide-react";
 import { CarPhoto } from "@/components/marketing/CarPhoto";
 import { ScoreRing } from "@/components/ui/ScoreRing";
 import { useFlip } from "@/components/ui/useFlip";
@@ -15,6 +15,9 @@ import "./preview.css";
 const START_GROSS = SAMPLE_BUY_BOX.targetMinGross;
 const START_MILES = SAMPLE_BUY_BOX.maxMileage ?? 50000;
 const START_PRIORITIES = Object.fromEntries(SAMPLE_BUY_BOX.makeRules.map((rule) => [rule.make, rule.priority]));
+
+/** The floating nav plus a little air. */
+const NAV_HEIGHT = 84;
 
 const NEXT_PRIORITY: Record<BuyBoxPriority, BuyBoxPriority> = { Core: "Opportunistic", Opportunistic: "Avoid", Avoid: "Core" };
 const PRIORITY_COLORS: Record<BuyBoxPriority, string> = { Core: "var(--green)", Opportunistic: "var(--blue)", Avoid: "var(--red)" };
@@ -43,13 +46,30 @@ export function FeedPreview() {
   );
   const selected = ranked.find(({ lead }) => lead.id === pickedId) ?? ranked[0];
   const listRef = useFlip<HTMLOListElement>(ranked.map(({ lead }) => lead.id).join() + selected.lead.id);
-  const changed = targetGross !== START_GROSS || maxMileage !== START_MILES || priorities !== START_PRIORITIES;
+  const controlsRef = useRef<HTMLFieldSetElement>(null);
+  const changed =
+    targetGross !== START_GROSS ||
+    maxMileage !== START_MILES ||
+    Object.entries(priorities).some(([make, priority]) => priority !== START_PRIORITIES[make]);
+
+  // On small screens the breakdown opens under its row, so picking a car closes
+  // the one above it and can carry the new row off the top. Bring it back.
+  useEffect(() => {
+    if (!pickedId || !window.matchMedia?.("(max-width: 900px)").matches) return;
+    const list = listRef.current;
+    const row = list?.querySelector<HTMLElement>(`[data-flip="${pickedId}"]`);
+    if (!list || !row) return;
+    const hiddenBy = NAV_HEIGHT - (list.getBoundingClientRect().top + row.offsetTop - list.offsetTop);
+    if (hiddenBy > 0) window.scrollBy({ top: -hiddenBy });
+  }, [pickedId, listRef]);
 
   const reset = () => {
     setTargetGross(START_GROSS);
     setMaxMileage(START_MILES);
     setPriorities(START_PRIORITIES);
     setPickedId(null);
+    // The button is about to disappear; don't take the keyboard's place with it.
+    controlsRef.current?.querySelector("input")?.focus();
   };
 
   return (
@@ -67,7 +87,7 @@ export function FeedPreview() {
 
         <div className="preview-body">
           <div className="preview-main">
-            <fieldset className="preview-controls">
+            <fieldset ref={controlsRef} className="preview-controls">
               <legend className="t-eyebrow">Your buy box</legend>
               <Slider label="Target gross" value={targetGross} display={formatCurrency(targetGross)} min={1000} max={15000} step={500} onChange={setTargetGross} />
               <Slider label="Max mileage" value={maxMileage} display={formatMiles(maxMileage)} min={10000} max={60000} step={1000} onChange={setMaxMileage} />
@@ -82,6 +102,7 @@ export function FeedPreview() {
                     style={{ color: PRIORITY_COLORS[priority], background: tone(PRIORITY_COLORS[priority], 8) }}
                   >
                     {make} <span>{priority}</span>
+                    <ChevronsUpDown size={11} aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -92,7 +113,7 @@ export function FeedPreview() {
                 const active = item.lead.id === selected.lead.id;
                 return (
                   <li key={item.lead.id} data-flip={item.lead.id}>
-                    <button type="button" className="preview-row" aria-pressed={active} onClick={() => setPickedId(item.lead.id)}>
+                    <button type="button" className="preview-row" aria-current={active} onClick={() => setPickedId(item.lead.id)}>
                       <span className="preview-thumb">
                         <CarPhoto photo={item.photo} sizes="96px" alt="" />
                       </span>
@@ -117,7 +138,7 @@ export function FeedPreview() {
             </ol>
           </div>
 
-          <aside className="preview-detail hide-compact" aria-label={`Why ${selected.lead.listingTitle} scored ${selected.assessment.finalOpportunityScore}`}>
+          <section className="preview-detail hide-compact" aria-label="Score breakdown">
             <div className="preview-photo">
               <div key={selected.photo.name} className="preview-photo-frame">
                 <CarPhoto photo={selected.photo} sizes="(max-width: 900px) 100vw, 540px" />
@@ -128,7 +149,7 @@ export function FeedPreview() {
               </div>
             </div>
             <Breakdown item={selected} />
-          </aside>
+          </section>
         </div>
       </div>
 
@@ -174,7 +195,7 @@ function Slider({
         value={value}
         aria-valuetext={display}
         onChange={(event) => onChange(Number(event.target.value))}
-        style={{ ["--fill" as string]: `${((value - min) / (max - min)) * 100}%` }}
+        style={{ ["--filled" as string]: `${((value - min) / (max - min)) * 100}%` }}
       />
     </div>
   );

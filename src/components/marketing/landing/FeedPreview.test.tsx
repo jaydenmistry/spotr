@@ -19,7 +19,7 @@ describe("FeedPreview", () => {
   it("starts on the highest-scoring car", () => {
     expect(rows()).toHaveLength(5);
     expect(rows()[0].textContent).toContain("Ferrari 458 Italia");
-    expect(rows()[0].getAttribute("aria-pressed")).toBe("true");
+    expect(rows()[0].getAttribute("aria-current")).toBe("true");
   });
 
   it("changes recommendations as the gross target moves", () => {
@@ -40,7 +40,7 @@ describe("FeedPreview", () => {
   it("keeps showing the car the visitor picked while the ranking changes", () => {
     fireEvent.click(row(/Toyota Tacoma/));
     moveSlider("Target gross", 12000);
-    expect(row(/Toyota Tacoma/).getAttribute("aria-pressed")).toBe("true");
+    expect(row(/Toyota Tacoma/).getAttribute("aria-current")).toBe("true");
   });
 
   it("offers a reset only after something changed, and restores everything", () => {
@@ -50,5 +50,23 @@ describe("FeedPreview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(rows().map((item) => item.textContent)).toEqual(before);
     expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+
+  it("moves focus to the controls on reset instead of dropping it", () => {
+    moveSlider("Max mileage", 10000);
+    const reset = screen.getByRole("button", { name: "Reset" });
+    reset.focus();
+    fireEvent.click(reset);
+    expect(document.activeElement).toBe(screen.getByLabelText("Target gross"));
+  });
+
+  it("stops offering a reset once the settings are back where they started", () => {
+    for (let clicks = 0; clicks < 3; clicks++) fireEvent.click(row(/^Porsche: /));
+    expect(row(/^Porsche: Core/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+
+  it("reads each score out as a score", () => {
+    expect(row(/2013 Ferrari/).textContent).toContain("Score 95");
   });
 });
