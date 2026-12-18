@@ -36,6 +36,10 @@ export default defineConfig<{ theme: "dark" | "light" }>({
       dependencies: ["setup"],
       use: { ...devices["iPhone 13"], defaultBrowserType: "chromium", storageState: "tests/e2e/.auth/admin.json", theme: "dark" },
     },
+    // The landing page also has to work in the other two engines. They draw in
+    // software here, without a GPU, so they get more time.
+    { name: "safari", testMatch: /landing\.spec\.ts/, timeout: 120_000, use: { ...devices["Desktop Safari"], theme: "dark" } },
+    { name: "firefox", testMatch: /landing\.spec\.ts/, timeout: 120_000, use: { ...devices["Desktop Firefox"], theme: "dark" } },
   ],
   webServer: {
     command: "bash scripts/e2e-server.sh",

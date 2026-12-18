@@ -3,18 +3,6 @@ import { test, expect } from "./fixtures";
 // Functional journeys. Desktop-dark only — behavior doesn't vary by theme.
 test.skip(({ theme, isMobile }) => theme !== "dark" || isMobile, "runs once");
 
-test("landing preview: re-scores the sample cars as the buy box changes", async ({ page }) => {
-  await page.goto("/");
-  const mclaren = page.getByRole("button", { name: /McLaren 720S/ });
-  await expect(mclaren).toContainText("INVESTIGATE");
-  await page.getByLabel("Target gross").fill("4000");
-  await expect(mclaren).toContainText("BUY");
-  await page.getByRole("button", { name: /^Ferrari: Opportunistic/ }).click();
-  await expect(page.getByRole("button", { name: /2013 Ferrari/ })).toContainText("PASS");
-  await page.getByRole("button", { name: "Reset" }).click();
-  await expect(mclaren).toContainText("INVESTIGATE");
-});
-
 test("request access: validates, submits, and lands in the team inbox", async ({ page }) => {
   await page.goto("/request-access");
   await page.getByRole("button", { name: /request access/i }).last().click();
