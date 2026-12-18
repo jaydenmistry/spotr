@@ -9,7 +9,10 @@ export function ScoreRing({ score, size = 54 }: { score: number; size?: number }
         <circle cx="25" cy="25" r="21" stroke="rgba(var(--ink-rgb), 0.12)" />
         <circle className="score-ring-value" cx="25" cy="25" r="21" pathLength={100} strokeDasharray={100} style={{ strokeDashoffset: 100 - clamped, stroke: scoreColor(score) }} />
       </svg>
-      <span className="tabular" style={{ fontSize: size * 0.32 }}>{score}</span>
+      <span className="tabular" style={{ fontSize: size * 0.32 }}>
+        <span className="sr-only">Score </span>
+        {score}
+      </span>
     </span>
   );
 }
