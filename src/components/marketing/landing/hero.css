@@ -1,6 +1,6 @@
 /* ── Hero ──────────────────────────────────────────────────── */
 .hero {
-  --hero-h: clamp(640px, 90svh, 940px);
+  --hero-h: clamp(720px, 90svh, 940px);
   position: relative;
   height: var(--hero-h);
   overflow: hidden;
@@ -11,7 +11,9 @@
   height: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 72px 20px 130px;
+  /* The preview window overlaps the bottom 120px; the rest is air, so jumping to
+     the preview leaves no button behind the floating nav. */
+  padding: 72px 20px 212px;
   display: flex;
   align-items: center;
   /* Lets the pointer reach the showroom lights around the copy. */
@@ -145,9 +147,23 @@
     linear-gradient(to right, rgba(9, 9, 12, 0.96) 6%, rgba(9, 9, 12, 0.88) 36%, rgba(9, 9, 12, 0.6) 47%, transparent 66%);
 }
 
+/* On tablets the copy reaches further across the photo, so the shade does too. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .bay[data-scan="match"] .bay-verdict { inset: 12% 7% auto auto; }
+  .showroom-scrim {
+    background:
+      linear-gradient(to bottom, rgba(9, 9, 12, 0.7), transparent 130px),
+      linear-gradient(to top, #09090c 2%, rgba(9, 9, 12, 0.5) 16%, transparent 36%),
+      linear-gradient(to right, rgba(9, 9, 12, 0.96) 6%, rgba(9, 9, 12, 0.88) 54%, rgba(9, 9, 12, 0.6) 68%, transparent 90%);
+  }
+}
+
 @media (max-width: 760px) {
   .hero { height: auto; }
-  .hero-inner { display: block; height: auto; padding: 0 20px 150px; }
+  .hero-inner { display: block; height: auto; padding: 0 20px 204px; }
+  /* Tight enough for both buttons to share a line on most phones. */
+  .hero-actions { gap: 10px; }
+  .hero-actions .btn { padding-inline: 17px; }
   .hero-copy { max-width: none; padding-top: min(74vw, 340px); }
   /* A two-bay crop of the same photo: columns 4 and 5. */
   .showroom-stage { top: 0; left: 0; width: 100%; aspect-ratio: 1290 / 1198; }
