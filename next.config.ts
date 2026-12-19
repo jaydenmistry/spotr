@@ -61,11 +61,13 @@ const nextConfig: NextConfig = {
       ...(process.env.NODE_ENV === "production"
         ? [
             { source: "/((?!(?:dashboard|login)(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] },
-            // no-transform stops Cloudflare from adding its analytics script to
-            // our pages, which the CSP would block with a console error. Pages
-            // only (nothing with a file extension): files keep Next's own
+            // No-Transform stops Cloudflare from adding its analytics script to
+            // our pages, which the CSP would block with a console error. The
+            // capitals matter: directive names aren't case-sensitive, but Next's
+            // gzip step only knows the lowercase one, and skips compression for it.
+            // Pages only (nothing with a file extension): files keep Next's own
             // headers, and missing pages are never cached.
-            { source: "/((?!api/|_next/|(?:dashboard|login)(?:/|$)|.*\\.).*)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate, no-transform" }] },
+            { source: "/((?!api/|_next/|(?:dashboard|login)(?:/|$)|.*\\.).*)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate, No-Transform" }] },
             { source: "/photos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
           ]
         : []),
