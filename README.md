@@ -43,11 +43,15 @@ These are the calls I spent the most time on, and why I made them.
 
 The most important rule in the app is that an estimate never looks like a price. A listing's asking price comes from the provider, while the retail range, max offer and score are Spotr's own heuristic. If those two ever get mixed up, a buyer could overpay for a car based on a number nobody actually quoted them.
 
-So every value in the scoring code carries its source with it (`provider`, `heuristic`, or `unavailable`), and the UI reads that label from the data instead of hardcoding it. You can see it in the screenshot above, under each number there's either "Listing price" or "Spotr estimate." I also renamed the old "AI scoring" copy, since the scoring is a deterministic heuristic and calling it AI would've been misleading.
+So every value in the scoring code carries its source with it (`provider`, `heuristic`, `setting`, `assumption`, or `unavailable`), and the UI reads that label from the data instead of hardcoding it. You can see it in the screenshot above, under each number there's either "Listing price" or "Spotr estimate." I also renamed the old "AI scoring" copy, since the scoring is a deterministic heuristic and calling it AI would've been misleading.
 
 ### A score you can open up
 
 A single number is easy to ignore if you don't trust it. The Spotr score is built from five bands (buy box fit, margin, price advantage, confidence, and freshness), and clicking the score shows how many points each one contributed. Low-confidence results are labeled as low confidence instead of being hidden, because a buyer can still use a rough number as long as they know it's rough.
+
+### The landing page runs the real code
+
+The preview on the landing page isn't a video or a mockup. It takes five sample cars and scores them with the same functions the app uses. So if you drag the target gross slider, the scores, the max offers and the order all change for the same reasons they would in the dashboard. The cars are labeled as samples, and a test makes sure none of them could be mistaken for a real listing.
 
 ### Apple's design guidelines as the reference
 
@@ -66,7 +70,7 @@ Buyers move through dozens of listings in a row, so the feed is fully keyboard d
 
 ### Only compliant data sources
 
-Listings come from Marketcheck's licensed API. Spotr doesn't scrape marketplaces, automate logins, or try to get around any site's terms, even where that would be easier. Each pull fans out into many metered requests, so pulls are rate-limited (10 per 10 minutes) and capped at 1,500 listings, and results are deduplicated by VIN.
+Listings come from Marketcheck's licensed API. Spotr doesn't scrape marketplaces, automate logins, or try to get around any site's terms, even where that would be easier. Each pull fans out into many metered requests, so pulls are rate-limited (10 per 10 minutes) and capped at 1,500 listings, and results are deduplicated by VIN. If a car is already in Spotr, pulling it again updates its price and mileage instead of adding it twice.
 
 ### Simple infrastructure on purpose
 
@@ -101,7 +105,7 @@ npm run test:inventory    # inventory page suite
 npm run build && npm run test:e2e:docker   # Playwright end-to-end and visual regression
 ```
 
-There are around 300 unit and component tests covering scoring, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (requesting access, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. The landing page scores 97 for performance and 100 for accessibility, best practices and SEO in Lighthouse.
+There are over 370 unit and component tests covering scoring, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, requesting access, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the landing page scores 100 for accessibility, best practices and SEO, 99 for performance on desktop, and around 80 on the simulated slow phone.
 
 ## Running locally
 
@@ -123,6 +127,8 @@ ADMIN_EMAIL="you@example.com"
 ADMIN_PASSWORD="<12+ characters, not a common password>"
 MARKETCHECK_API_KEY="<optional, needed to pull real listings>"
 ```
+
+`.env.example` also covers the optional ones, like getting an email when someone requests access.
 
 The seed script won't accept a weak admin password. If you want sample listings in development, run `npm run seed:fixtures`. Those use clearly labeled `SPOTR-FEED-` VINs and never load in production.
 
@@ -149,6 +155,7 @@ src/
   lib/             scoring, buy box, follow-ups, auth, CSP, motion (mostly pure and unit tested)
   proxy.ts         auth guard and per-request CSP
 prisma/            schema, admin seed, password policy
+public/photos/     car photos (credits in src/lib/photos.ts)
 tests/e2e/         Playwright flows and visual baselines
 ```
 
