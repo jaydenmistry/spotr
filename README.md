@@ -4,7 +4,7 @@
 
 [spotrcars.com](https://spotrcars.com) · [![CI](https://github.com/jaydenmistry/spotr/actions/workflows/ci.yml/badge.svg)](https://github.com/jaydenmistry/spotr/actions/workflows/ci.yml)
 
-![Spotr landing page](docs/screenshots/landing.png)
+![The landing page: a scan finds the car that fits the buy box, then five sample cars re-rank as the target gross changes](docs/screenshots/landing.webp)
 
 ## What it does
 
@@ -16,11 +16,11 @@ A used-car manager spends a lot of their day scrolling listings and doing the sa
 - **Inventory.** A searchable, filterable grid of everything that's been pulled in.
 - **Command palette.** Press ⌘K (or Ctrl+K) to jump anywhere or run an action, plus `g` shortcuts for navigation.
 
-![Moving through the feed with j, opening a dossier with o, then jumping to the pipeline with ⌘K](docs/screenshots/demo.gif)
+![Moving through the feed with j, opening a dossier with o, then jumping to the pipeline with ⌘K](docs/screenshots/demo.webp)
 
 | Dark (default) | Light |
 | --- | --- |
-| ![Opportunity Feed in dark mode](docs/screenshots/feed-dark.png) | ![Opportunity Feed in light mode](docs/screenshots/feed-light.png) |
+| ![Opportunity Feed in dark mode](docs/screenshots/feed-dark.webp) | ![Opportunity Feed in light mode](docs/screenshots/feed-light.webp) |
 
 Screenshots use the sample data the end-to-end tests seed, not real listings.
 
@@ -62,7 +62,7 @@ For the redesign I used Apple's Human Interface Guidelines as the reference poin
 
 Buyers move through dozens of listings in a row, so the feed is fully keyboard driven: `j` and `k` to move, `w` to watch, `/` to search, `?` for the full list. Single-key shortcuts can be turned off in the help sheet, which is a WCAG requirement for people using speech input. I also made a rule that no shortcut can trigger a paid API pull or skip the "why are you passing on this car" prompt, since those are the two actions where a stray keypress would actually cost something.
 
-![Command palette](docs/screenshots/command-palette.png)
+![Command palette](docs/screenshots/command-palette.webp)
 
 ### Only compliant data sources
 
