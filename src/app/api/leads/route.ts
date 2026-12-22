@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
-import { authOptions } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { VERIFIED_LISTING_FILTER } from "@/lib/leadFilters";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
 import { isStage, STAGES } from "@/lib/stages";
@@ -18,16 +16,12 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   try {
-    // TODO(tenancy): scope this query (and the joined Activity relation below)
-    // by the caller's dealer/tenant id once multi-tenancy lands — today it
-    // returns every verified lead unscoped.
-    const leads = await prisma.lead.findMany({
+    const leads = await db.lead.findMany({
       where: VERIFIED_LISTING_FILTER,
       orderBy: { createdAt: "desc" },
       include: {
@@ -63,10 +57,9 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   let body: unknown;
   try {
@@ -113,7 +106,7 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const lead = await prisma.lead.findUnique({
+    const lead = await db.lead.findUnique({
       where: { id: leadId },
       select: { stage: true, passedAt: true, outcomeReason: true, outcomeNote: true },
     });
@@ -140,7 +133,7 @@ export async function PATCH(request: Request) {
       (lead.outcomeReason !== outcome.reason || lead.outcomeNote !== outcome.note);
 
     if (lead.stage === stage && !lostCorrection) {
-      const current = await prisma.lead.findUnique({ where: { id: leadId }, include: ASSIGNEE });
+      const current = await db.lead.findUnique({ where: { id: leadId }, include: ASSIGNEE });
       return NextResponse.json(current && withAssignedTo(current));
     }
 
@@ -170,12 +163,12 @@ export async function PATCH(request: Request) {
             detail: buildStageDetail(lead.stage, stage),
           };
 
-    const actor = session.user?.email ?? "admin";
+    const actor = member.email;
 
     // Lead mutation and its activity are atomic: both or neither.
-    const [updatedLead] = await prisma.$transaction([
-      prisma.lead.update({ where: { id: leadId }, data, include: ASSIGNEE }),
-      prisma.activity.create({
+    const [updatedLead] = await db.$transaction([
+      db.lead.update({ where: { id: leadId }, data, include: ASSIGNEE }),
+      db.activity.create({
         data: { leadId, actor, ...activity },
       }),
     ]);

@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { prisma } from "@/lib/db/prisma";
-import { authOptions } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +9,9 @@ export const dynamic = "force-dynamic";
 const MAX_ACTIVITIES = 100;
 
 export async function GET(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   const ip = clientIp(request.headers);
   if (!rateLimit(`leads-activity:${ip}`, 60, 60 * 1000)) {
@@ -30,14 +27,12 @@ export async function GET(request: Request) {
   }
 
   try {
-    // TODO(tenancy): scope this lookup by the caller's dealer/tenant id once
-    // multi-tenancy lands — session-only auth is a cross-tenant IDOR seam.
-    const lead = await prisma.lead.findUnique({ where: { id: leadId }, select: { id: true } });
+    const lead = await db.lead.findUnique({ where: { id: leadId }, select: { id: true } });
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
-    const activities = await prisma.activity.findMany({
+    const activities = await db.activity.findMany({
       where: { leadId },
       orderBy: { createdAt: "desc" },
       take: MAX_ACTIVITIES,

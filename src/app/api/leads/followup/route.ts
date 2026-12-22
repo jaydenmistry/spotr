@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
-import { authOptions } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
 import {
@@ -38,10 +36,9 @@ const currency = new Intl.NumberFormat("en-US", {
 });
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   const ip = clientIp(request.headers);
   if (!rateLimit(`leads-followup:${ip}`, 60, 60 * 1000)) {
@@ -78,12 +75,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const actor = session.user?.email ?? "admin";
+  const actor = member.email;
 
   try {
-    // TODO(tenancy): scope this lookup by the caller's dealer/tenant id once
-    // multi-tenancy lands — session-only auth is a cross-tenant IDOR seam.
-    const lead = await prisma.lead.findUnique({ where: { id: leadId }, include: ASSIGNEE });
+    const lead = await db.lead.findUnique({ where: { id: leadId }, include: ASSIGNEE });
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
@@ -111,13 +106,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ lead: withAssignedTo(lead), activity: null });
       }
 
-      const [updatedLead, activity] = await prisma.$transaction([
-        prisma.lead.update({
+      const [updatedLead, activity] = await db.$transaction([
+        db.lead.update({
           where: { id: leadId },
           include: ASSIGNEE,
           data: { nextAction: text, nextActionAt: due, nextActionCompletedAt: null },
         }),
-        prisma.activity.create({
+        db.activity.create({
           data: {
             leadId,
             type: "next_action_set",
@@ -141,13 +136,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ lead: withAssignedTo(lead), activity: null });
       }
 
-      const [updatedLead, activity] = await prisma.$transaction([
-        prisma.lead.update({
+      const [updatedLead, activity] = await db.$transaction([
+        db.lead.update({
           where: { id: leadId },
           include: ASSIGNEE,
           data: { nextActionCompletedAt: new Date() },
         }),
-        prisma.activity.create({
+        db.activity.create({
           data: {
             leadId,
             type: "next_action_completed",
@@ -167,13 +162,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ lead: withAssignedTo(lead), activity: null });
       }
 
-      const [updatedLead, activity] = await prisma.$transaction([
-        prisma.lead.update({
+      const [updatedLead, activity] = await db.$transaction([
+        db.lead.update({
           where: { id: leadId },
           include: ASSIGNEE,
           data: { nextAction: null, nextActionAt: null, nextActionCompletedAt: null },
         }),
-        prisma.activity.create({
+        db.activity.create({
           data: {
             leadId,
             type: "next_action_cleared",
@@ -202,7 +197,7 @@ export async function POST(request: Request) {
 
       // The offer is the buyer's real number — deliberately stored only as an
       // activity, never mixed into Spotr's heuristic maxOffer economics.
-      const activity = await prisma.activity.create({
+      const activity = await db.activity.create({
         data: {
           leadId,
           type: "offer_recorded",
@@ -221,7 +216,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "note is required (1-500 characters)" }, { status: 400 });
     }
 
-    const activity = await prisma.activity.create({
+    const activity = await db.activity.create({
       data: {
         leadId,
         type: "note_added",

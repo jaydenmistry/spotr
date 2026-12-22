@@ -1,22 +1,18 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { prisma } from "@/lib/db/prisma";
-import { authOptions } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
-import { BUY_BOX_ID, sanitizeKeywords, sanitizeMakeRules } from "@/lib/buyBox";
+import { sanitizeKeywords, sanitizeMakeRules } from "@/lib/buyBox";
 import { loadBuyBoxConfig } from "@/lib/buyBoxStore";
 
 export const dynamic = "force-dynamic";
 
 // GET is read-only by design: it never creates the row (see buyBoxStore).
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
 
   try {
-    return NextResponse.json(await loadBuyBoxConfig());
+    return NextResponse.json(await loadBuyBoxConfig(member));
   } catch (error) {
     console.error("Error loading buy box:", error);
     return NextResponse.json({ error: "Failed to load buy box" }, { status: 500 });
@@ -33,10 +29,9 @@ function intOrNull(value: unknown, min: number, max: number, field: string): num
 }
 
 export async function PUT(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   const ip = clientIp(request.headers);
   if (!rateLimit(`buybox-put:${ip}`, 30, 60 * 1000)) {
@@ -90,13 +85,13 @@ export async function PUT(request: Request) {
       excludedKeywords: JSON.stringify(excludedKeywords),
     };
 
-    await prisma.buyBox.upsert({
-      where: { id: BUY_BOX_ID },
+    await db.buyBox.upsert({
+      where: { id: member.workspaceId },
       update: data,
-      create: { id: BUY_BOX_ID, ...data },
+      create: { id: member.workspaceId, ...data },
     });
 
-    return NextResponse.json(await loadBuyBoxConfig());
+    return NextResponse.json(await loadBuyBoxConfig(member));
   } catch (error) {
     if (error instanceof RangeError) {
       return NextResponse.json({ error: error.message }, { status: 400 });

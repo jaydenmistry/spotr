@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
-import { authOptions } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { FEED_ACTIONS, isFeedAction, type FeedAction } from "@/lib/feedActions";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
@@ -113,10 +111,9 @@ function getActionEffect(
 }
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   const ip = clientIp(request.headers);
   if (!rateLimit(`leads-action:${ip}`, 60, 60 * 1000)) {
@@ -169,16 +166,11 @@ export async function POST(request: Request) {
     outcome = { reason, note: outcomeNote };
   }
 
-  const actor = session.user?.email ?? "admin";
-  const actorId = session.user?.id;
-  if (!actorId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const actor = member.email;
+  const actorId = member.id;
 
   try {
-    // TODO(tenancy): scope this lookup by the caller's dealer/tenant id once
-    // multi-tenancy lands — session-only auth is a cross-tenant IDOR seam.
-    const lead = await prisma.lead.findUnique({
+    const lead = await db.lead.findUnique({
       where: { id: leadId },
       select: {
         stage: true,
@@ -207,7 +199,7 @@ export async function POST(request: Request) {
     // A lead someone else is working can only be taken over or released by an
     // admin (role re-read from the DB, like requireAdmin).
     if ((action === "assign" || action === "unassign") && lead.assignedToId && lead.assignedToId !== actorId) {
-      const user = await prisma.user.findUnique({ where: { id: actorId }, select: { role: true } });
+      const user = await db.user.findUnique({ where: { id: actorId }, select: { role: true } });
       if (!isAdmin(user?.role)) {
         return NextResponse.json(
           { error: "This lead is assigned to someone else. Only an admin can reassign or unassign it." },
@@ -220,7 +212,7 @@ export async function POST(request: Request) {
 
     // No-op: state already matches — return the lead untouched, no activity.
     if (effect.noop) {
-      const current = await prisma.lead.findUnique({ where: { id: leadId }, include: ASSIGNEE });
+      const current = await db.lead.findUnique({ where: { id: leadId }, include: ASSIGNEE });
       return NextResponse.json(current && withAssignedTo(current));
     }
 
@@ -230,9 +222,9 @@ export async function POST(request: Request) {
     const where = assigning ? { id: leadId, assignedToId: lead.assignedToId } : { id: leadId };
 
     // Lead mutation and its activity are atomic: both or neither.
-    const [updatedLead] = await prisma.$transaction([
-      prisma.lead.update({ where, data: effect.data, include: ASSIGNEE }),
-      prisma.activity.create({
+    const [updatedLead] = await db.$transaction([
+      db.lead.update({ where, data: effect.data, include: ASSIGNEE }),
+      db.activity.create({
         data: {
           leadId,
           type: effect.activity.type,

@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
 import axios, { AxiosError } from "axios";
 import { EXOTIC_MAKES } from "@/lib/vehicleAnalytics";
-import { mapMarketcheckListing, type MarketcheckListing } from "@/lib/marketcheck";
-import { authOptions } from "@/lib/auth";
+import { mapMarketcheckListing, type MarketcheckListing, type PulledLead } from "@/lib/marketcheck";
+import { requireMember, type Member } from "@/lib/auth";
+import type { WorkspaceDb } from "@/lib/db/workspaceDb";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { TERMINAL_STAGES } from "@/lib/stages";
 
@@ -133,7 +131,7 @@ async function fetchMarketcheckLeads({
     };
   }
 
-  const leads: Prisma.LeadCreateManyInput[] = [];
+  const leads: PulledLead[] = [];
   const issues: ProviderIssue[] = [];
   const makesToFetch = makes.length > 0 ? makes : [undefined];
   const perMakeLimit = Math.ceil(limit / makesToFetch.length);
@@ -202,11 +200,11 @@ async function fetchMarketcheckLeads({
 }
 
 /** Listings already in Spotr, by VIN, with the fields a later pull can change. */
-async function getExistingLeads(vins: string[]) {
+async function getExistingLeads(db: WorkspaceDb, vins: string[]) {
   const existing = new Map<string, { price: number | null; miles: number | null }>();
 
   for (let index = 0; index < vins.length; index += 500) {
-    const found = await prisma.lead.findMany({
+    const found = await db.lead.findMany({
       where: { vin: { in: vins.slice(index, index + 500) } },
       select: { vin: true, price: true, miles: true },
     });
@@ -219,12 +217,12 @@ async function getExistingLeads(vins: string[]) {
 }
 
 // Sellers who asked to be removed (SuppressedVin, stored uppercase).
-async function getSuppressedVins(vins: string[]) {
+async function getSuppressedVins(db: WorkspaceDb, vins: string[]) {
   const suppressed = new Set<string>();
   const upper = [...new Set(vins.map((vin) => vin.toUpperCase()))];
 
   for (let index = 0; index < upper.length; index += 500) {
-    const found = await prisma.suppressedVin.findMany({
+    const found = await db.suppressedVin.findMany({
       where: { vin: { in: upper.slice(index, index + 500) } },
       select: { vin: true },
     });
@@ -239,19 +237,19 @@ async function getSuppressedVins(vins: string[]) {
  * Each batch is checked right before it's written, so a deletion request
  * handled while a long pull is saving still takes effect for the rest of it.
  */
-async function* writableBatches<Row>(rows: [vin: string, row: Row][]) {
+async function* writableBatches<Row>(db: WorkspaceDb, rows: [vin: string, row: Row][]) {
   for (let index = 0; index < rows.length; index += 100) {
     const batch = rows.slice(index, index + 100);
-    const suppressed = await getSuppressedVins(batch.map(([vin]) => vin));
+    const suppressed = await getSuppressedVins(db, batch.map(([vin]) => vin));
     yield batch.filter(([vin]) => !suppressed.has(vin.toUpperCase()));
   }
 }
 
-async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
+async function saveLeads({ db, workspaceId }: Member, leadsData: PulledLead[]) {
   // One entry per car; a car listed twice in a pull keeps its last listing.
   const pulled = new Map(leadsData.filter((lead) => lead.vin).map((lead) => [lead.vin as string, lead]));
-  const existing = await getExistingLeads(Array.from(pulled.keys()));
-  const newLeads: [string, Prisma.LeadCreateManyInput][] = [];
+  const existing = await getExistingLeads(db, Array.from(pulled.keys()));
+  const newLeads: [string, PulledLead][] = [];
   const changedLeads: [string, { price?: number; miles?: number }][] = [];
 
   pulled.forEach((lead, vin) => {
@@ -269,17 +267,17 @@ async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
   });
 
   let saved = 0;
-  for await (const batch of writableBatches(newLeads)) {
-    await prisma.$transaction(batch.map(([, data]) => prisma.lead.create({ data })));
+  for await (const batch of writableBatches(db, newLeads)) {
+    await db.$transaction(batch.map(([, lead]) => db.lead.create({ data: { ...lead, workspaceId } })));
     saved += batch.length;
   }
 
   // Price drops are the reason to watch a car. Closed deals keep the numbers
   // they closed on, so the count comes from the rows that really changed.
   let updated = 0;
-  for await (const batch of writableBatches(changedLeads)) {
-    const results = await prisma.$transaction(
-      batch.map(([vin, data]) => prisma.lead.updateMany({ where: { vin, stage: { notIn: TERMINAL_STAGES } }, data }))
+  for await (const batch of writableBatches(db, changedLeads)) {
+    const results = await db.$transaction(
+      batch.map(([vin, data]) => db.lead.updateMany({ where: { vin, stage: { notIn: TERMINAL_STAGES } }, data }))
     );
     updated += results.reduce((sum, { count }) => sum + count, 0);
   }
@@ -288,10 +286,9 @@ async function saveLeads(leadsData: Prisma.LeadCreateManyInput[]) {
 }
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   // Each call fans out into many paid Marketcheck requests; keep the ceiling low.
   const ip = clientIp(request.headers);
@@ -328,7 +325,7 @@ export async function POST(request: Request) {
       radiusMiles,
     });
 
-    const { saved, updated } = await saveLeads(leadsData.slice(0, limit));
+    const { saved, updated } = await saveLeads(member, leadsData.slice(0, limit));
     const issueSummary = issues.length > 0
       ? ` Skipped ${issues.length} make${issues.length === 1 ? "" : "s"} due to provider limits/errors.`
       : "";

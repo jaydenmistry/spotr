@@ -9,6 +9,10 @@ vi.mock("next-auth", () => ({
   getServerSession: (...args: unknown[]) => getServerSession(...args),
 }));
 
+vi.mock("@/lib/db/workspaceDb", async () => {
+  const { prisma } = await import("@/lib/db/prisma");
+  return { workspaceDb: () => prisma };
+});
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     buyBox: {
@@ -31,7 +35,7 @@ beforeEach(() => {
   getServerSession.mockReset();
   findUnique.mockReset();
   upsert.mockReset();
-  getServerSession.mockResolvedValue({ user: { email: "admin@spotrcars.com" } });
+  getServerSession.mockResolvedValue({ user: { id: "u1", email: "admin@spotrcars.com", workspaceId: "w1" } });
 });
 
 describe("authorization", () => {

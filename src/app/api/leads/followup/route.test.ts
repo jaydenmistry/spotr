@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/rateLimit", () => ({ rateLimit: vi.fn(() => true), clientIp: () => "test-ip" }));
+vi.mock("@/lib/db/workspaceDb", async () => {
+  const { prisma } = await import("@/lib/db/prisma");
+  return { workspaceDb: () => prisma };
+});
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     lead: { findUnique: vi.fn(), update: vi.fn() },
@@ -15,7 +18,7 @@ import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db/prisma";
 import { POST } from "./route";
 
-const session = { user: { email: "buyer@spotr.test" } };
+const session = { user: { id: "u1", email: "buyer@spotr.test", workspaceId: "w1" } };
 
 function post(body: unknown) {
   return POST(

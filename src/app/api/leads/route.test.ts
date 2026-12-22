@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ authOptions: {} }));
+vi.mock("@/lib/db/workspaceDb", async () => {
+  const { prisma } = await import("@/lib/db/prisma");
+  return { workspaceDb: () => prisma };
+});
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     lead: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
@@ -26,7 +29,7 @@ function patch(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  (getServerSession as Mock).mockResolvedValue({ user: { email: "buyer@spotr.test" } });
+  (getServerSession as Mock).mockResolvedValue({ user: { id: "u1", email: "buyer@spotr.test", workspaceId: "w1" } });
 });
 
 describe("GET /api/leads", () => {

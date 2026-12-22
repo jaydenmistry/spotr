@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
-import { authOptions } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { feedListingFilter } from "@/lib/leadFilters";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import { loadBuyBoxConfig } from "@/lib/buyBoxStore";
@@ -41,10 +39,9 @@ type AssessedLead = Record<string, unknown> & {
 };
 
 export async function GET(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   try {
     const params = new URL(request.url).searchParams;
@@ -100,14 +97,14 @@ export async function GET(request: Request) {
         : [{ createdAt: "desc" }];
 
     const [matchingTotal, candidates, buyBox] = await Promise.all([
-      prisma.lead.count({ where }),
-      prisma.lead.findMany({
+      db.lead.count({ where }),
+      db.lead.findMany({
         where,
         orderBy: candidateOrder,
         take: CANDIDATE_CAP,
         include: ASSIGNEE,
       }),
-      loadBuyBoxConfig(),
+      loadBuyBoxConfig(member),
     ]);
 
     const assessed: AssessedLead[] = candidates.map((lead) => {

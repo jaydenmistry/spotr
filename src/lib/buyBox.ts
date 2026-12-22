@@ -27,9 +27,6 @@ export interface BuyBoxConfig {
   excludedKeywords: string[];
 }
 
-// Single-tenant v1: one global buy box. The row id is the future tenancy seam.
-export const BUY_BOX_ID = "default";
-
 export const DEFAULT_BUY_BOX: BuyBoxConfig = {
   yearMin: null,
   yearMax: null,

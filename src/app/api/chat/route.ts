@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { prisma } from "@/lib/db/prisma";
-import { authOptions } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
@@ -60,10 +58,9 @@ async function callGeminiApi(
 }
 
 export async function GET(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   const { searchParams } = new URL(request.url);
   const leadId = searchParams.get("leadId");
@@ -73,7 +70,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const lead = await prisma.lead.findUnique({
+    const lead = await db.lead.findUnique({
       where: { id: leadId },
       select: {
         id: true,
@@ -89,7 +86,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
-    let messages = await prisma.message.findMany({
+    let messages = await db.message.findMany({
       where: { leadId },
       orderBy: { createdAt: "asc" },
     });
@@ -100,7 +97,7 @@ export async function GET(request: Request) {
       const carName = [lead.year, lead.make, lead.model].filter(Boolean).join(" ") || "vehicle";
       const greeting = `Hi! Thanks for reaching out regarding my ${carName}. I'm open to dealer offers if the price is right. What questions do you have?`;
 
-      const initialMessage = await prisma.message.create({
+      const initialMessage = await db.message.create({
         data: {
           leadId,
           role: "seller",
@@ -119,10 +116,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireMember();
+  if ("response" in member) return member.response;
+  const { db } = member;
 
   // Each message is a metered Gemini call (with model fallbacks), so throttle it.
   if (!rateLimit(`chat:${clientIp(request.headers)}`, 30, 60 * 1000)) {
@@ -155,7 +151,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const lead = await prisma.lead.findUnique({
+    const lead = await db.lead.findUnique({
       where: { id: leadId },
       select: {
         id: true,
@@ -178,7 +174,7 @@ export async function POST(request: Request) {
     // 1. Conversation so far. Read newest first so long chats keep their latest
     // turns, then flipped back into reading order.
     const text = message.trim();
-    const recent = await prisma.message.findMany({
+    const recent = await db.message.findMany({
       where: { leadId },
       orderBy: { createdAt: "desc" },
       take: CHAT_CONTEXT_MESSAGES - 1,
@@ -227,9 +223,9 @@ Guidelines:
 
     // 4. Save both sides together; the explicit times keep their order stable.
     const now = Date.now();
-    const [userMessage, sellerMessage] = await prisma.$transaction([
-      prisma.message.create({ data: { leadId, role: "user", content: text, createdAt: new Date(now) } }),
-      prisma.message.create({ data: { leadId, role: "seller", content: reply, createdAt: new Date(now + 1) } }),
+    const [userMessage, sellerMessage] = await db.$transaction([
+      db.message.create({ data: { leadId, role: "user", content: text, createdAt: new Date(now) } }),
+      db.message.create({ data: { leadId, role: "seller", content: reply, createdAt: new Date(now + 1) } }),
     ]);
 
     return NextResponse.json({

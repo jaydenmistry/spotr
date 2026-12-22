@@ -36,11 +36,14 @@ export function getListingDistance(listing: MarketcheckListing) {
   return typeof distance === "number" && Number.isFinite(distance) ? Number(distance.toFixed(1)) : null;
 }
 
+/** A listing ready to save, once the route adds whose workspace it goes in. */
+export type PulledLead = Omit<Prisma.LeadCreateManyInput, "workspaceId">;
+
 export function mapMarketcheckListing(
   listing: MarketcheckListing,
   searchZip: string,
   searchRadius: number
-): Prisma.LeadCreateManyInput {
+): PulledLead {
   return {
     vin: listing.vin || null,
     listingTitle: listing.heading || null,

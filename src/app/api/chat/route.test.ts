@@ -11,9 +11,13 @@ import { prisma } from "@/lib/db/prisma";
 import { GET, POST } from "./route";
 
 vi.mock("next-auth", () => ({
-  getServerSession: vi.fn(() => Promise.resolve({ user: { email: "admin@spotr.com" } })),
+  getServerSession: vi.fn(() => Promise.resolve({ user: { id: "u1", email: "admin@spotr.com", workspaceId: "w1" } })),
 }));
 
+vi.mock("@/lib/db/workspaceDb", async () => {
+  const { prisma } = await import("@/lib/db/prisma");
+  return { workspaceDb: () => prisma };
+});
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     lead: {

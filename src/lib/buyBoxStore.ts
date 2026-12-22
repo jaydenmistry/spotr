@@ -1,9 +1,8 @@
 // Server-side buy-box persistence. Reads are strictly read-only: when no row
 // exists we return in-memory defaults — a row is only ever created by an
 // explicit PUT /api/buybox save.
-import { prisma } from "@/lib/db/prisma";
+import type { Member } from "@/lib/auth";
 import {
-  BUY_BOX_ID,
   DEFAULT_BUY_BOX,
   parseKeywords,
   parseMakeRules,
@@ -16,8 +15,8 @@ export interface LoadedBuyBox {
   updatedAt: string | null;
 }
 
-export async function loadBuyBoxConfig(): Promise<LoadedBuyBox> {
-  const row = await prisma.buyBox.findUnique({ where: { id: BUY_BOX_ID } });
+export async function loadBuyBoxConfig({ db, workspaceId }: Pick<Member, "db" | "workspaceId">): Promise<LoadedBuyBox> {
+  const row = await db.buyBox.findUnique({ where: { id: workspaceId } });
   if (!row) {
     return { config: DEFAULT_BUY_BOX, persisted: false, updatedAt: null };
   }

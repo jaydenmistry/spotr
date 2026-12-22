@@ -4,11 +4,14 @@ vi.hoisted(() => {
   process.env.MARKETCHECK_API_KEY = "test-key";
 });
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/rateLimit", () => ({ rateLimit: vi.fn(() => true), clientIp: () => "test-ip" }));
 vi.mock("axios", async (importOriginal) => {
   const actual = await importOriginal<typeof import("axios")>();
   return { default: { ...actual.default, get: vi.fn() } };
+});
+vi.mock("@/lib/db/workspaceDb", async () => {
+  const { prisma } = await import("@/lib/db/prisma");
+  return { workspaceDb: () => prisma };
 });
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
@@ -45,7 +48,7 @@ function pull() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  (getServerSession as Mock).mockResolvedValue({ user: { id: "u1", email: "buyer@spotr.test" } });
+  (getServerSession as Mock).mockResolvedValue({ user: { id: "u1", email: "buyer@spotr.test", workspaceId: "w1" } });
   (axios.get as Mock).mockResolvedValue({
     data: { num_found: 3, listings: [listing("NEW1"), listing("dupe1"), listing("optout1")] },
   });
