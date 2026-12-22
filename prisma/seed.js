@@ -11,12 +11,17 @@ const prisma = new PrismaClient();
 // Any account still using one is locked on every start, whatever the env says.
 const LEAKED_PASSWORDS = ['password'];
 
+// The workspace every account belonged to before there were others. Demo
+// visitors' accounts have no usable password and aren't this script's business.
+const WORKSPACE_ID = 'default';
+const TEAM_ACCOUNTS = { workspace: { kind: 'team' } };
+
 /**
  * Replaces the password of any account using one of `passwords` with a random
  * hash and bumps sessionVersion, which also signs out its existing sessions.
  */
 async function lockAccountsUsing(passwords) {
-  const users = await prisma.user.findMany({ select: { id: true, email: true, password: true } });
+  const users = await prisma.user.findMany({ where: TEAM_ACCOUNTS, select: { id: true, email: true, password: true } });
   for (const user of users) {
     for (const candidate of passwords) {
       if (await bcrypt.compare(candidate, user.password)) {
@@ -45,7 +50,7 @@ async function main() {
     return;
   }
 
-  const others = await prisma.user.count({ where: { email: { not: email } } });
+  const others = await prisma.user.count({ where: { ...TEAM_ACCOUNTS, email: { not: email } } });
   if (others > 0) {
     console.warn(`${others} other account(s) exist besides ${email}; they keep their current role and password.`);
   }
@@ -75,11 +80,12 @@ async function main() {
   }
 
   const hashed = await bcrypt.hash(password, 12);
+  await prisma.workspace.upsert({ where: { id: WORKSPACE_ID }, update: {}, create: { id: WORKSPACE_ID } });
   await prisma.user.upsert({
     where: { email },
     // A new password signs out every existing session for this account.
     update: { password: hashed, role: 'admin', sessionVersion: { increment: 1 } },
-    create: { email, password: hashed, role: 'admin' },
+    create: { email, password: hashed, role: 'admin', workspaceId: WORKSPACE_ID },
   });
   console.log(`Admin user ${email} ${existing ? 'updated' : 'created'}.`);
 }

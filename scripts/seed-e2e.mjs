@@ -25,7 +25,7 @@ const hoursFromNow = (hours) => new Date(now + hours * 3_600_000);
 const photo = (file) => `data:image/webp;base64,${readFileSync(new URL(`../${file}`, import.meta.url)).toString("base64")}`;
 const sitePhoto = (name) => photo(`public/photos/${name}-960.webp`);
 
-const base = { source: "marketcheck", searchZip: "30043", searchRadius: 100, sellerName: null };
+const base = { workspaceId: "default", source: "marketcheck", searchZip: "30043", searchRadius: 100, sellerName: null };
 
 const leads = [
   { vin: "E2E-0001", listingTitle: "2020 Porsche 911 Carrera S", year: 2020, make: "Porsche", model: "911 Carrera S", trim: "Carrera S", price: 121900, miles: 18400, distanceMiles: 12.4, city: "Lawrenceville", state: "GA", stage: "New Leads", photo_url: sitePhoto("porsche-911"), createdAt: daysAgo(0), nextAction: "Call seller about service records", nextActionAt: hoursFromNow(-1) },

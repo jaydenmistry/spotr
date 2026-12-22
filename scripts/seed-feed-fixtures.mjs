@@ -166,6 +166,7 @@ async function main() {
     await prisma.lead.create({
       data: {
         ...fixture,
+        workspaceId: "default",
         source: "Synthetic fixture",
         sellerName: "Fixture Seller",
         stage: "New Leads",
