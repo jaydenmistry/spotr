@@ -1,9 +1,10 @@
-// Sample listings for the marketing page. The cars are synthetic (SPOTR- VINs,
-// so the app treats them as fixtures), but every score, estimate and max offer
-// comes from getOpportunityAssessment(), so the page can't disagree with the app.
+// The marketing page's sample cars: five from the demo. They're made up, but
+// every score, estimate and max offer comes from getOpportunityAssessment(), so
+// the page can't disagree with the app.
 import { DEFAULT_BUY_BOX, type BuyBoxConfig } from "./buyBox";
+import { DEMO_CARS, demoListing, demoValuation, demoVin } from "./demoCars";
 import { getOpportunityAssessment, type OpportunityAssessment } from "./opportunity";
-import { CAR_PHOTOS, type Photo } from "./photos";
+import type { Photo } from "./photos";
 import type { LeadRecord } from "./vehicleAnalytics";
 
 /** Fixed clock: the prerendered HTML and the browser must score cars identically. */
@@ -20,41 +21,21 @@ export interface RankedSample extends SampleListing {
   assessment: OpportunityAssessment;
 }
 
-type SampleCar = Pick<LeadRecord, "year" | "make" | "model" | "price" | "miles" | "distanceMiles" | "city"> & {
-  title: string;
-  daysAgo: number;
-  photo: Photo;
-};
+const DAYS_AGO: Record<string, number> = { "FERRARI-458": 3, "PORSCHE-911": 0, "MCLAREN-720S": 2, "CHEVROLET-CORVETTE": 1, "TOYOTA-TACOMA": 5 };
 
-function sample({ title, daysAgo, photo, ...car }: SampleCar, index: number): SampleListing {
-  const id = `SPOTR-SAMPLE-${index + 1}`;
-  return {
-    photo,
-    lead: {
-      ...car,
-      id,
-      vin: id,
-      listingTitle: title,
-      state: "GA",
-      searchZip: null,
-      searchRadius: null,
-      source: "Sample data",
-      vdp_url: `https://example.com/${id}`,
-      photo_url: `/photos/${photo.name}-960.webp`,
-      stage: "New Leads",
-      sellerName: null,
-      createdAt: new Date(SAMPLE_NOW.getTime() - daysAgo * DAY_MS).toISOString(),
-    },
-  };
-}
-
-export const SAMPLE_LISTINGS: SampleListing[] = [
-  { title: "2013 Ferrari 458 Italia", year: 2013, make: "Ferrari", model: "458 Italia", price: 214900, miles: 15900, distanceMiles: 52.7, city: "Athens", daysAgo: 3, photo: CAR_PHOTOS.ferrari },
-  { title: "2020 Porsche 911 Carrera S", year: 2020, make: "Porsche", model: "911 Carrera S", price: 121900, miles: 18400, distanceMiles: 12.4, city: "Lawrenceville", daysAgo: 0, photo: CAR_PHOTOS.porsche },
-  { title: "2018 McLaren 720S", year: 2018, make: "McLaren", model: "720S", price: 219500, miles: 11200, distanceMiles: 31.8, city: "Atlanta", daysAgo: 2, photo: CAR_PHOTOS.mclaren },
-  { title: "2021 Chevrolet Corvette Stingray", year: 2021, make: "Chevrolet", model: "Corvette", price: 72900, miles: 21300, distanceMiles: 24.1, city: "Marietta", daysAgo: 1, photo: CAR_PHOTOS.corvette },
-  { title: "2018 Toyota Tacoma TRD Sport", year: 2018, make: "Toyota", model: "Tacoma", price: 31900, miles: 48700, distanceMiles: 19.6, city: "Duluth", daysAgo: 5, photo: CAR_PHOTOS.tacoma },
-].map(sample);
+export const SAMPLE_LISTINGS: SampleListing[] = DEMO_CARS.filter(({ key }) => key in DAYS_AGO).map((car) => ({
+  photo: car.photo,
+  lead: {
+    ...demoListing(car),
+    id: demoVin(car),
+    searchZip: null,
+    searchRadius: null,
+    stage: "New Leads",
+    sellerName: null,
+    createdAt: new Date(SAMPLE_NOW.getTime() - DAYS_AGO[car.key] * DAY_MS).toISOString(),
+    market: demoValuation(demoVin(car))?.estimate,
+  },
+}));
 
 export const SAMPLE_BUY_BOX: BuyBoxConfig = {
   ...DEFAULT_BUY_BOX,

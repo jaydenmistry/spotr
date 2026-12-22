@@ -24,9 +24,9 @@ describe("FeedPreview", () => {
 
   it("changes recommendations as the gross target moves", () => {
     expect(row(/McLaren 720S/).textContent).toContain("INVESTIGATE");
-    moveSlider("Target gross", 4000);
+    moveSlider("Target gross", 2000);
     expect(row(/McLaren 720S/).textContent).toContain("BUY");
-    moveSlider("Target gross", 6000);
+    moveSlider("Target gross", 15000);
     expect(row(/Porsche 911/).textContent).toContain("INVESTIGATE");
   });
 
@@ -67,6 +67,6 @@ describe("FeedPreview", () => {
   });
 
   it("reads each score out as a score", () => {
-    expect(row(/2013 Ferrari/).textContent).toContain("Score 95");
+    expect(row(/2013 Ferrari/).textContent).toContain("Score 85");
   });
 });

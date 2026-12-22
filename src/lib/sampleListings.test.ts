@@ -26,9 +26,9 @@ describe("sample listings", () => {
   });
 
   it("change recommendation when the gross target moves", () => {
-    expect(recommendations(4000).McLaren).toBe("BUY");
-    expect(recommendations(6000).McLaren).toBe("INVESTIGATE");
-    expect(recommendations(6000).Porsche).toBe("INVESTIGATE");
+    expect(recommendations(2000).McLaren).toBe("BUY");
+    expect(recommendations(5000).McLaren).toBe("INVESTIGATE");
+    expect(recommendations(15000).Porsche).toBe("INVESTIGATE");
   });
 
   it("turn into a pass when their make is marked Avoid", () => {

@@ -8,7 +8,7 @@ test("landing preview: re-scores the sample cars as the buy box changes", async 
   await page.goto("/");
   const mclaren = page.getByRole("button", { name: /McLaren 720S/ });
   await expect(mclaren).toContainText("INVESTIGATE");
-  await page.getByLabel("Target gross").fill("4000");
+  await page.getByLabel("Target gross").fill("2000");
   await expect(mclaren).toContainText("BUY");
   await page.getByRole("button", { name: /^Ferrari: Opportunistic/ }).click();
   await expect(page.getByRole("button", { name: /2013 Ferrari/ })).toContainText("PASS");
