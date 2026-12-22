@@ -3,6 +3,7 @@ import { getServerSession, type AuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
+import { workspaceDb, type WorkspaceDb } from "@/lib/db/workspaceDb";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { TOO_MANY_ATTEMPTS } from "@/lib/login";
 import { isAdmin, isRole } from "@/lib/roles";
@@ -49,6 +50,7 @@ export const authOptions: AuthOptions = {
           email: user.email,
           role: isRole(user.role) ? user.role : "member",
           sessionVersion: user.sessionVersion,
+          workspaceId: user.workspaceId,
         };
       },
     }),
@@ -66,6 +68,7 @@ export const authOptions: AuthOptions = {
       if (user) {
         token.role = user.role;
         token.sessionVersion = user.sessionVersion;
+        token.workspaceId = user.workspaceId;
         return token;
       }
       // Every session check re-reads the account, so a password change, a
@@ -74,23 +77,42 @@ export const authOptions: AuthOptions = {
       // cookie and treat the request as signed out. Tokens from before
       // sessionVersion existed carry none and are revoked too.
       const row = token.sub
-        ? await prisma.user.findUnique({ where: { id: token.sub }, select: { role: true, sessionVersion: true } })
+        ? await prisma.user.findUnique({ where: { id: token.sub }, select: { role: true, sessionVersion: true, workspaceId: true } })
         : null;
       if (!row || row.sessionVersion !== token.sessionVersion) {
         throw new Error("Session revoked");
       }
       token.role = isRole(row.role) ? row.role : "member";
+      token.workspaceId = row.workspaceId;
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub;
         session.user.role = token.role;
+        session.user.workspaceId = token.workspaceId;
       }
       return session;
     },
   },
 };
+
+export interface Member {
+  id: string;
+  email: string;
+  workspaceId: string;
+  /** Reaches this member's workspace and nothing else. */
+  db: WorkspaceDb;
+}
+
+/** Gate for everything a workspace owns. Routes use the `db` it returns, not the plain client. */
+export async function requireMember(): Promise<Member | { response: NextResponse }> {
+  const user = (await getServerSession(authOptions))?.user;
+  if (!user?.id || !user.email || !user.workspaceId) {
+    return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  }
+  return { id: user.id, email: user.email, workspaceId: user.workspaceId, db: workspaceDb(user.workspaceId) };
+}
 
 /**
  * Gate for admin-only routes. Re-checks the role in the database rather than

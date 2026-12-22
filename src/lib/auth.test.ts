@@ -43,7 +43,7 @@ describe("jwt callback", () => {
   it("refreshes the role from the database on later checks", async () => {
     findUnique.mockResolvedValue({ role: "member", sessionVersion: 3 });
     const token = await jwt({ sub: "u1", role: "admin", sessionVersion: 3 });
-    expect(findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { role: true, sessionVersion: true } });
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { role: true, sessionVersion: true, workspaceId: true } });
     expect(token.role).toBe("member");
   });
 
