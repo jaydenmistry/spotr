@@ -10,6 +10,26 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// A dealership's private space: its people, listings and buy box. Routes reach
+// that data through workspaceDb() (src/lib/db/workspaceDb.ts), which limits
+// every query to the caller's own workspace. The relations restrict deletes on
+// purpose, so no single call can wipe a dealership.
+model Workspace {
+  /// The original workspace is "default"; the migration that added this table
+  /// moved every existing row into it.
+  id        String    @id @default(cuid())
+  /// "team" | "demo". A demo belongs to one visitor, holds sample cars only,
+  /// and is deleted with everything in it after expiresAt (src/lib/demo.ts).
+  kind      String    @default("team")
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
+  users     User[]
+  leads     Lead[]
+  buyBox    BuyBox?
+
+  @@index([expiresAt])
+}
+
 model User {
   id       String @id @default(cuid())
   email    String @unique
@@ -19,15 +39,20 @@ model User {
   /// Bumped whenever the password changes or the seed locks the account;
   /// sessions issued under an older value are rejected (src/lib/auth.ts).
   sessionVersion Int @default(0)
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   assignedLeads  Lead[]
+
+  @@index([workspaceId])
 }
 
-// Dealership acquisition criteria. Single-tenant v1: exactly one row with
-// id "default"; the id column is the future per-dealer tenancy seam.
+// Dealership acquisition criteria: at most one row per workspace, whose id is
+// the workspace's id.
 // makeRules / excludedKeywords hold JSON strings (SQLite has no Json type);
 // parse/serialize lives in src/lib/buyBox.ts.
 model BuyBox {
   id               String   @id
+  workspace        Workspace @relation(fields: [id], references: [id], onDelete: Restrict)
   yearMin          Int?
   yearMax          Int?
   maxMileage       Int?
@@ -48,6 +73,8 @@ model BuyBox {
 
 model Lead {
   id          String   @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   vin         String?
   year        Int?
   make        String?
@@ -87,10 +114,12 @@ model Lead {
   messages    Message[]
   activities  Activity[]
 
-  // Every list endpoint filters on VIN prefixes; index it before the table grows.
+  // Seller deletion requests look a VIN up across every workspace.
   @@index([vin])
+  // Pulls check which VINs a workspace already has.
+  @@index([workspaceId, vin])
   // Feed hot path: filters on stage/passedAt, orders by createdAt.
-  @@index([stage, passedAt, createdAt])
+  @@index([workspaceId, stage, passedAt, createdAt])
   @@index([assignedToId])
 }
 
@@ -112,10 +141,8 @@ model Activity {
   type      String   // ActivityType in src/lib/followUp.ts
   summary   String   // concise human-readable, buyer-attributed
   detail    String?
-  // TODO: replace with a User relation (actorId) once RBAC/multi-tenancy
-  // lands — email is not a stable cross-tenant key, and this append-only
-  // table will be the largest backfill if it waits.
-  actor     String?  // session email (single-tenant v1)
+  // The actor's email when it happened: a label for the timeline, not a key.
+  actor     String?
   leadId    String
   lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
