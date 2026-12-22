@@ -1,3 +1,5 @@
+import type { MarketEstimate } from "./valuation";
+
 export type MovementFilter = "All" | "Appreciating" | "Depreciating";
 
 export type LeadSortOrder =
@@ -34,6 +36,8 @@ export interface LeadRecord {
   watchedAt?: string | null;
   passedAt?: string | null;
   assignedTo?: string | null;
+  /** What similar cars say it's worth, when Spotr has looked them up. */
+  market?: MarketEstimate | null;
   nextAction?: string | null;
   nextActionAt?: string | null;
   nextActionCompletedAt?: string | null;
@@ -278,7 +282,7 @@ export function getMakeFilterList(makeFilter: string) {
 }
 
 export function getVehicleAnalytics(
-  lead: Pick<LeadRecord, "make" | "model" | "year" | "price" | "miles">,
+  lead: Pick<LeadRecord, "make" | "model" | "year" | "price" | "miles" | "market">,
   now: Date = new Date()
 ) {
   const price = lead.price || 0;
@@ -300,7 +304,7 @@ export function getVehicleAnalytics(
     -0.16
   );
   const desirabilityPremium = Math.max(Math.min(projectedChangePercent * 0.55, 0.1), -0.08);
-  const estimatedMarketValue = price ? Math.round(price * (1 + desirabilityPremium)) : 0;
+  const estimatedMarketValue = !price ? 0 : (lead.market?.mid ?? Math.round(price * (1 + desirabilityPremium)));
   const projectedChangeDollars = price ? Math.round(price * projectedChangePercent) : 0;
   // Within 1% either way is noise in a formula this coarse, so it reads as flat.
   const movement: "Appreciating" | "Flat" | "Depreciating" =

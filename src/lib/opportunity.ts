@@ -10,7 +10,7 @@ import { matchBuyBox, type BuyBoxConfig, type BuyBoxMatch } from "./buyBox";
 
 /* ── Source metadata ─────────────────────────────────────────── */
 
-export type ValueSource = "provider" | "heuristic" | "setting" | "assumption" | "fixture-assumption" | "unavailable";
+export type ValueSource = "provider" | "comparables" | "heuristic" | "setting" | "assumption" | "fixture-assumption" | "unavailable";
 
 export interface SourcedValue {
   value: number | null;
@@ -21,6 +21,7 @@ export interface SourcedValue {
 
 export const SOURCE_LABELS: Record<ValueSource, string> = {
   provider: "Provider data",
+  comparables: "Similar cars",
   heuristic: "Spotr estimate",
   setting: "Your setting",
   assumption: "Assumption",
@@ -197,6 +198,7 @@ type AssessableLead = Pick<
   | "city"
   | "state"
   | "createdAt"
+  | "market"
 >;
 
 const MAX_BAND_POINTS = 80; // fit 25 + margin 25 + price adv 15 + confidence 10 + freshness 5
@@ -228,12 +230,22 @@ export function getOpportunityAssessment(
       }
     : { value: null, source: "unavailable", note: "No asking price on the listing" };
 
-  // Heuristic retail band around the synthesized market value. Width grows as
-  // confidence falls (±7% at 90% confidence, ~±13% at 60%).
-  const estimateNote =
-    "Derived from the asking price and make/model segment keywords — a Spotr heuristic, not market comps or an appraisal. Because it is anchored to asking, its midpoint is never more than 10% above or 8% below it; verify with a real valuation source before offering.";
+  // Best case, similar cars say what it's worth. Otherwise it's a heuristic band
+  // around the asking price, wider as confidence falls (±7% at 90%, ~±13% at 60%).
+  const market = lead.market ?? null;
+  const estimateNote = market
+    ? `Based on the last listed prices of ${market.count} ${market.source}, each adjusted to this car's year and mileage. Listed prices, not sale prices, so leave room to negotiate.`
+    : "Derived from the asking price and make/model segment keywords — a Spotr heuristic, not market comps or an appraisal. Because it is anchored to asking, its midpoint is never more than 10% above or 8% below it; verify with a real valuation source before offering.";
   let estimatedRange: OpportunityAssessment["estimatedRange"] = null;
-  if (asking && analytics.estimatedMarketValue > 0) {
+  if (asking && market) {
+    estimatedRange = {
+      low: roundEstimate(market.low),
+      mid: roundEstimate(market.mid),
+      high: roundEstimate(market.high),
+      source: "comparables",
+      note: estimateNote,
+    };
+  } else if (asking && analytics.estimatedMarketValue > 0) {
     const halfWidth = 0.05 + (100 - confidencePercent) * 0.002;
     estimatedRange = {
       low: roundEstimate(analytics.estimatedMarketValue * (1 - halfWidth)),
@@ -289,7 +301,7 @@ export function getOpportunityAssessment(
       label: "Estimated margin",
       points: marginPoints,
       max: 25,
-      detail: `Projected base-case gross ${usd(baseProjectedGross)} vs. the ${usd(targetGross)} planning target — heuristic retail estimate minus asking, recon, and transport assumptions.`,
+      detail: `Projected base-case gross ${usd(baseProjectedGross)} vs. the ${usd(targetGross)} planning target — ${market ? "what similar cars list for" : "heuristic retail estimate"} minus asking, recon, and transport assumptions.`,
     });
   } else {
     bands.push({
@@ -311,7 +323,7 @@ export function getOpportunityAssessment(
       label: "Price vs. estimate",
       points: advantagePoints,
       max: 15,
-      detail: `Asking is ${Math.abs(Math.round(spreadPercent * 100))}% ${spreadPercent >= 0 ? "below" : "above"} the heuristic estimate midpoint (${usd(estimatedRange.mid)}).`,
+      detail: `Asking is ${Math.abs(Math.round(spreadPercent * 100))}% ${spreadPercent >= 0 ? "below" : "above"} ${market ? "what similar cars list for" : "the heuristic estimate midpoint"} (${usd(estimatedRange.mid)}).`,
     });
   } else {
     bands.push({
@@ -425,7 +437,7 @@ export function getOpportunityAssessment(
     note: "Configured buy-box gross target — a planning target based on your settings, not a guarantee.",
   };
   const conservativeRetail: SourcedValue = estimatedRange
-    ? { value: estimatedRange.low, source: "heuristic", note: `Low end of the heuristic estimate band. ${estimateNote}` }
+    ? { value: estimatedRange.low, source: estimatedRange.source, note: `Low end of the estimate. ${estimateNote}` }
     : { value: null, source: "unavailable", note: "No estimate — the heuristic needs an asking price to anchor on." };
   const uncertaintyBuffer: SourcedValue = estimatedRange
     ? {
@@ -493,7 +505,7 @@ export function getOpportunityAssessment(
       scenarios.push({
         name: def.name,
         description: def.description,
-        retail: { value: def.retail, source: "heuristic", note: estimateNote },
+        retail: { value: def.retail, source: estimatedRange.source, note: estimateNote },
         recon: { value: scenarioRecon, source: "assumption", note: recon.note },
         transport,
         allIn: { value: allIn, source: "heuristic", note: "Asking price + recon assumption + transport assumption (buying at asking)." },
@@ -508,6 +520,8 @@ export function getOpportunityAssessment(
 
   /* ── Recommendation ──────────────────────────────────────── */
 
+  // Over budget is never a BUY, however good the car.
+  const overMaximum = asking !== null && buyBox.acquisitionMax !== null && asking > buyBox.acquisitionMax;
   let recommendation: Recommendation;
   let recommendationReason: string;
   // Lead with a reason to want the car, not with how complete its data is.
@@ -522,7 +536,7 @@ export function getOpportunityAssessment(
   } else if (baseProjectedGross !== null && baseProjectedGross < 0) {
     recommendation = "PASS";
     recommendationReason = `Projected gross is negative (${usd(baseProjectedGross)}) under base-case assumptions.`;
-  } else if (finalOpportunityScore >= 70 && confidenceTier !== "Low" && maxOffer.status === "ok") {
+  } else if (finalOpportunityScore >= 70 && confidenceTier !== "Low" && maxOffer.status === "ok" && !overMaximum) {
     recommendation = "BUY";
     recommendationReason = `${topBand.label} leads (${topBand.points}/${topBand.max}).${
       baseProjectedGross === null || maxOffer.amount === null
@@ -531,11 +545,13 @@ export function getOpportunityAssessment(
         ? ` Buying at asking projects ${usd(baseProjectedGross)} gross against your ${usd(targetGross)} target.`
         : ` Buying at asking projects ${usd(baseProjectedGross)} gross, so offer ${usd(maxOffer.amount)} or less to protect your ${usd(targetGross)} target.`
     }`;
-  } else if (finalOpportunityScore >= 55 || (finalOpportunityScore >= 70 && (confidenceTier === "Low" || maxOffer.status !== "ok"))) {
+  } else if (finalOpportunityScore >= 55) {
     recommendation = "INVESTIGATE";
     recommendationReason =
       confidenceTier === "Low"
         ? `Scores ${finalOpportunityScore} but confidence is Low (${completeness.missing.length} fields missing) — verify the listing before offering.`
+        : overMaximum
+        ? `Scores ${finalOpportunityScore}, but the ${usd(asking!)} asking price is over your ${usd(buyBox.acquisitionMax!)} maximum. Only worth it if you can negotiate well below that.`
         : maxOffer.status === "below-acquisition-range"
         ? `Scores ${finalOpportunityScore}, but the computed offer ceiling sits below your configured acquisition range.`
         : `Scores ${finalOpportunityScore}${topRisk ? `; main drag: ${topRisk.label.toLowerCase()}` : ""} — worth a closer look before committing.`;
