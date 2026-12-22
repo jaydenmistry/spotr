@@ -12,10 +12,14 @@ export const VERIFIED_LISTING_FILTER: Prisma.LeadWhereInput = {
   ],
 };
 
-// Labeled synthetic fixtures (scripts/seed-feed-fixtures.mjs) are only ever
-// visible in development; production always applies the verified filter alone.
-export function feedListingFilter(includeFixtures: boolean): Prisma.LeadWhereInput {
-  return includeFixtures && process.env.NODE_ENV !== "production"
+/** What a workspace's lists show. A demo holds nothing but sample cars, which the verified filter would hide. */
+export function listingFilter({ demo }: { demo: boolean }): Prisma.LeadWhereInput {
+  return demo ? {} : VERIFIED_LISTING_FILTER;
+}
+
+/** The feed also shows labeled fixtures (scripts/seed-feed-fixtures.mjs), in development only. */
+export function feedListingFilter(member: { demo: boolean }): Prisma.LeadWhereInput {
+  return !member.demo && process.env.NODE_ENV !== "production"
     ? { OR: [VERIFIED_LISTING_FILTER, { vin: { startsWith: "SPOTR-FEED-" } }] }
-    : VERIFIED_LISTING_FILTER;
+    : listingFilter(member);
 }

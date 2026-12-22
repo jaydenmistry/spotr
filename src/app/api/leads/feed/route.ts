@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { requireMember } from "@/lib/auth";
+import { demoValuation } from "@/lib/demoCars";
 import { feedListingFilter } from "@/lib/leadFilters";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import { loadBuyBoxConfig } from "@/lib/buyBoxStore";
@@ -52,9 +53,7 @@ export async function GET(request: Request) {
     const viewParam = params.get("view");
     const view = viewParam === "passed" || viewParam === "watching" ? viewParam : "active";
 
-    // Synthetic SPOTR-FEED- fixtures are included automatically in
-    // development only; feedListingFilter never includes them in production.
-    const listingFilter = feedListingFilter(true);
+    const listingFilter = feedListingFilter(member);
     const openOpportunity: Prisma.LeadWhereInput[] = [
       listingFilter,
       { passedAt: null },
@@ -110,6 +109,7 @@ export async function GET(request: Request) {
     const assessed: AssessedLead[] = candidates.map((lead) => {
       const serialized = {
         ...withAssignedTo(lead),
+        market: demoValuation(lead.vin)?.estimate ?? null,
         createdAt: lead.createdAt.toISOString(),
         updatedAt: lead.updatedAt.toISOString(),
         watchedAt: lead.watchedAt ? lead.watchedAt.toISOString() : null,

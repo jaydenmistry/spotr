@@ -4,6 +4,7 @@ import { EXOTIC_MAKES } from "@/lib/vehicleAnalytics";
 import { mapMarketcheckListing, type MarketcheckListing, type PulledLead } from "@/lib/marketcheck";
 import { requireMember, type Member } from "@/lib/auth";
 import type { WorkspaceDb } from "@/lib/db/workspaceDb";
+import { pullDemoCars } from "@/lib/demo";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { TERMINAL_STAGES } from "@/lib/stages";
 
@@ -297,6 +298,16 @@ export async function POST(request: Request) {
       { error: "Too many lead pulls. Try again in a few minutes." },
       { status: 429 }
     );
+  }
+
+  if (member.demo) {
+    const count = await pullDemoCars(member);
+    return NextResponse.json({
+      success: true,
+      count,
+      updated: 0,
+      message: count > 0 ? `Pulled ${count} new sample listing${count === 1 ? "" : "s"}.` : "No new sample listings. You've already pulled them all.",
+    });
   }
 
   try {

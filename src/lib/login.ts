@@ -2,6 +2,7 @@
 
 /** Thrown by authorize(); NextAuth hands the message back as the sign-in error. */
 export const TOO_MANY_ATTEMPTS = "TooManyAttempts";
+export const TOO_MANY_DEMOS = "TooManyDemos";
 
 export function loginErrorMessage(code: string): string {
   return code === TOO_MANY_ATTEMPTS

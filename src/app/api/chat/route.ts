@@ -8,6 +8,9 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const CHAT_MESSAGE_MAX_LENGTH = 1000;
 /** Turns the model sees, counting the message being sent. */
 const CHAT_CONTEXT_MESSAGES = 12;
+const DEMO_MESSAGES = 15;
+const ALL_DEMO_MESSAGES = 200;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Gemini models in fallback order
 const PREFERRED_MODELS = [
@@ -144,6 +147,11 @@ export async function POST(request: Request) {
 
   if (!GEMINI_API_KEY) {
     return NextResponse.json({ error: "Practice chat isn't set up on this server yet." }, { status: 503 });
+  }
+
+  // Anyone can open a demo, and each reply costs a call to Gemini.
+  if (member.demo && (!rateLimit(`chat-demo:${member.workspaceId}`, DEMO_MESSAGES, DAY_MS) || !rateLimit("chat-demo:all", ALL_DEMO_MESSAGES, DAY_MS))) {
+    return NextResponse.json({ error: "That's all the practice messages the demo has for today." }, { status: 429 });
   }
 
   if (message.length > CHAT_MESSAGE_MAX_LENGTH) {

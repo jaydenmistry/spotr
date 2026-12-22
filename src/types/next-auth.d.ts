@@ -18,6 +18,8 @@ declare module "next-auth" {
       image?: string | null;
       role?: Role;
       workspaceId?: string;
+      /** Signed in to the public demo rather than a dealership's workspace. */
+      demo?: boolean;
     };
   }
 }
@@ -27,5 +29,6 @@ declare module "next-auth/jwt" {
     role?: Role;
     sessionVersion?: number;
     workspaceId?: string;
+    demo?: boolean;
   }
 }

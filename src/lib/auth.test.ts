@@ -41,19 +41,27 @@ describe("jwt callback", () => {
   });
 
   it("refreshes the role from the database on later checks", async () => {
-    findUnique.mockResolvedValue({ role: "member", sessionVersion: 3 });
+    findUnique.mockResolvedValue({ role: "member", sessionVersion: 3, workspaceId: "w1", workspace: { kind: "team", expiresAt: null } });
     const token = await jwt({ sub: "u1", role: "admin", sessionVersion: 3 });
-    expect(findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { role: true, sessionVersion: true, workspaceId: true } });
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { role: true, sessionVersion: true, workspaceId: true, workspace: { select: { kind: true, expiresAt: true } } } });
     expect(token.role).toBe("member");
   });
 
+  it("signs a demo visitor out once their workspace expires", async () => {
+    const demo = (expiresAt: Date) => ({ role: "member", sessionVersion: 0, workspaceId: "d1", workspace: { kind: "demo", expiresAt } });
+    findUnique.mockResolvedValue(demo(new Date(Date.now() + 60_000)));
+    expect(await jwt({ sub: "v1", sessionVersion: 0 })).toMatchObject({ demo: true, workspaceId: "d1" });
+    findUnique.mockResolvedValue(demo(new Date(Date.now() - 1)));
+    await expect(jwt({ sub: "v1", sessionVersion: 0 })).rejects.toThrow(/revoked/);
+  });
+
   it("revokes sessions after a password change or lockout", async () => {
-    findUnique.mockResolvedValue({ role: "admin", sessionVersion: 4 });
+    findUnique.mockResolvedValue({ role: "admin", sessionVersion: 4, workspaceId: "w1", workspace: { kind: "team", expiresAt: null } });
     await expect(jwt({ sub: "u1", role: "admin", sessionVersion: 3 })).rejects.toThrow(/revoked/);
   });
 
   it("revokes tokens issued before sessionVersion existed, and deleted accounts", async () => {
-    findUnique.mockResolvedValue({ role: "admin", sessionVersion: 0 });
+    findUnique.mockResolvedValue({ role: "admin", sessionVersion: 0, workspaceId: "w1", workspace: { kind: "team", expiresAt: null } });
     await expect(jwt({ sub: "u1", email: "a@b.co" })).rejects.toThrow(/revoked/);
     findUnique.mockResolvedValue(null);
     await expect(jwt({ sub: "gone", sessionVersion: 0 })).rejects.toThrow(/revoked/);

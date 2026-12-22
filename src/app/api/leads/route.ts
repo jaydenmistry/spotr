@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireMember } from "@/lib/auth";
-import { VERIFIED_LISTING_FILTER } from "@/lib/leadFilters";
+import { demoValuation } from "@/lib/demoCars";
+import { listingFilter } from "@/lib/leadFilters";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
 import { isStage, STAGES } from "@/lib/stages";
 import {
@@ -22,7 +23,7 @@ export async function GET() {
 
   try {
     const leads = await db.lead.findMany({
-      where: VERIFIED_LISTING_FILTER,
+      where: listingFilter(member),
       orderBy: { createdAt: "desc" },
       include: {
         ...ASSIGNEE,
@@ -41,6 +42,7 @@ export async function GET() {
     return NextResponse.json(
       leads.map(({ activities, ...lead }) => ({
         ...withAssignedTo(lead),
+        market: demoValuation(lead.vin)?.estimate ?? null,
         lastActivity: activities[0]
           ? {
               type: activities[0].type,
