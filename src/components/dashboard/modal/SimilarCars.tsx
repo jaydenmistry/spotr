@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import axios from "axios";
 import { Search } from "lucide-react";
 import { roundEstimate } from "@/lib/opportunity";
@@ -21,37 +21,46 @@ const lookUp = (leadId: string) => axios.get<Lookup>("/api/leads/comparables", {
  */
 export function SimilarCars({ lead, sample, onEstimate }: { lead: LeadRecord; sample: boolean; onEstimate?: (estimate: MarketEstimate) => void }) {
   const [lookup, setLookup] = useState<Lookup | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "failed">(sample ? "loading" : "idle");
+  const [loading, setLoading] = useState(sample);
   const [error, setError] = useState("");
+  const resultRef = useRef<HTMLParagraphElement>(null);
 
   const found = (data: Lookup) => {
     setLookup(data);
-    setStatus("idle");
+    setLoading(false);
     if (data.estimate) onEstimate?.(data.estimate);
   };
   const failed = (failure: unknown) => {
     setError((axios.isAxiosError(failure) && failure.response?.data?.error) || "Couldn't look up similar cars. Please try again.");
-    setStatus("failed");
+    setLoading(false);
   };
 
   useEffect(() => {
     if (!sample) return;
     let current = true;
-    lookUp(lead.id).then((data) => { if (current) { setLookup(data); setStatus("idle"); } }, (failure) => { if (current) failed(failure); });
+    lookUp(lead.id).then(
+      (data) => {
+        if (!current) return;
+        setLookup(data);
+        setLoading(false);
+      },
+      (failure) => current && failed(failure)
+    );
     return () => {
       current = false;
     };
   }, [sample, lead.id]);
 
-  if (status === "loading") return <div className="skeleton" style={{ height: 230 }} aria-label="Looking up similar cars" />;
-
   if (!lookup) {
+    if (sample && loading) return <div className="skeleton" style={{ height: 270 }} aria-hidden="true" />;
     return (
       <>
-        <p style={{ fontSize: 13, color: "var(--label-body)", marginBottom: 12 }}>
-          Compare this car with ones like it that left dealers&apos; lots in the last 90 days. Uses one of your monthly Marketcheck lookups, and nothing is saved.
-        </p>
-        {status === "failed" && (
+        {!sample && (
+          <p style={{ fontSize: 13, color: "var(--label-body)", marginBottom: 12 }}>
+            Compare this car with ones like it that left dealers&apos; lots in the last 90 days. Uses one of your monthly Marketcheck lookups, and nothing is saved.
+          </p>
+        )}
+        {error && (
           <p role="alert" style={{ fontSize: 13, color: "var(--red)", marginBottom: 12 }}>
             {error}
           </p>
@@ -59,32 +68,41 @@ export function SimilarCars({ lead, sample, onEstimate }: { lead: LeadRecord; sa
         <button
           type="button"
           className="btn btn-sm btn-secondary pressable"
+          aria-disabled={loading}
           onClick={() => {
-            setStatus("loading");
-            lookUp(lead.id).then(found, failed);
+            if (loading) return;
+            setLoading(true);
+            setError("");
+            lookUp(lead.id).then(found, failed).then(() => resultRef.current?.focus());
           }}
         >
-          <Search size={14} aria-hidden="true" /> Find similar cars
+          <Search size={14} aria-hidden="true" /> {loading ? "Looking…" : error ? "Try again" : "Find similar cars"}
         </button>
       </>
     );
   }
 
-  if (!lookup.estimate || !lead.miles || !lead.price) {
-    return <p style={{ fontSize: 13, color: "var(--label-body)" }}>Not enough similar cars to price this one against, so the estimate above still comes from the asking price.</p>;
+  const { estimate, comparables, provider } = lookup;
+  if (!estimate || !lead.miles || !lead.price) {
+    return (
+      <p ref={resultRef} tabIndex={-1} style={{ fontSize: 13, color: "var(--label-body)", outline: "none" }}>
+        {!lead.miles || !lead.price
+          ? `This listing has no ${lead.miles ? "asking price" : "mileage"}, so there's nothing to line similar cars up with. The estimate comes from the asking price instead.`
+          : "Not enough similar cars to price this one against, so the estimate still comes from the asking price."}
+      </p>
+    );
   }
 
-  const { estimate, comparables, provider } = lookup;
   return (
     <>
-      <p style={{ fontSize: 13, lineHeight: 1.5, color: "var(--label-body)" }}>
+      <p ref={resultRef} tabIndex={-1} style={{ fontSize: 13, lineHeight: 1.5, color: "var(--label-body)", outline: "none" }}>
         {estimate.count} {estimate.source}, moved to this car&apos;s year and mileage, list for{" "}
         <strong className="tabular" style={{ color: "var(--label)" }}>
           {formatCurrency(roundEstimate(estimate.low))} to {formatCurrency(roundEstimate(estimate.high))}
         </strong>
         .
       </p>
-      <PriceByMileage car={{ miles: lead.miles, price: lead.price }} estimate={estimate} comparables={comparables} />
+      <PriceByMileage car={{ year: lead.year ?? null, miles: lead.miles, price: lead.price }} estimate={estimate} comparables={comparables} />
       <p style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 10 }}>
         {provider === "Sample data" ? "Simulated listings, not real cars." : `Last listed prices from ${provider}, not sale prices.`}
       </p>
@@ -92,31 +110,32 @@ export function SimilarCars({ lead, sample, onEstimate }: { lead: LeadRecord; sa
   );
 }
 
-/** Round numbers that cover a range in about `count` steps. */
-function ticks(min: number, max: number, count: number): number[] {
-  const rough = (max - min) / count;
+/** Up to `most` round numbers across a range. */
+function ticks(min: number, max: number, most: number): number[] {
+  const rough = (max - min) / most;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((size) => size * power).find((size) => size >= rough) ?? 10 * power;
   const first = Math.ceil(min / step) * step;
   return Array.from({ length: Math.floor((max - first) / step) + 1 }, (_, index) => first + index * step);
 }
 
-const shortPrice = (value: number) => `$${(value / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k`;
-const shortMiles = (value: number) => (value === 0 ? "0" : `${(value / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k mi`);
+const compactPrice = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+const compactMiles = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 /** Listed price against mileage: similar cars in gray, this one in color, and its estimated range where it belongs. */
-function PriceByMileage({ car, estimate, comparables }: { car: { miles: number; price: number }; estimate: MarketEstimate; comparables: Comparable[] }) {
+function PriceByMileage({ car, estimate, comparables }: { car: { year: number | null; miles: number; price: number }; estimate: MarketEstimate; comparables: Comparable[] }) {
   const [near, setNear] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
   const tableId = useId();
 
   const prices = [...comparables.map(({ price }) => price), car.price, estimate.low, estimate.high];
   const allMiles = [...comparables.map(({ miles }) => miles), car.miles];
-  const pad = (Math.max(...prices) - Math.min(...prices)) * 0.08;
-  const yRange = [Math.min(...prices) - pad, Math.max(...prices) + pad];
-  const xRange = [Math.max(0, Math.min(...allMiles) * 0.7), Math.max(...allMiles) * 1.06];
-  const x = (miles: number) => ((miles - xRange[0]) / (xRange[1] - xRange[0])) * 100;
-  const y = (price: number) => ((price - yRange[0]) / (yRange[1] - yRange[0])) * 100;
+  // At least a few percent of room, so identical prices still get an axis.
+  const pad = Math.max((Math.max(...prices) - Math.min(...prices)) * 0.08, car.price * 0.02);
+  const [yMin, yMax] = [Math.min(...prices) - pad, Math.max(...prices) + pad];
+  const [xMin, xMax] = [Math.min(...allMiles) * 0.7, Math.max(...allMiles) * 1.06];
+  const x = (miles: number) => ((miles - xMin) / (xMax - xMin)) * 100;
+  const y = (price: number) => ((price - yMin) / (yMax - yMin)) * 100;
   const dot = (miles: number, price: number, size: number): React.CSSProperties => ({
     position: "absolute",
     left: `${x(miles)}%`,
@@ -136,34 +155,37 @@ function PriceByMileage({ car, estimate, comparables }: { car: { miles: number; 
     setNear(distances[closest] < 28 ? closest : null);
   };
   const shown = near === null ? null : comparables[near];
+  const rows = [...comparables.map((comp) => ({ ...comp, ours: false })), { ...car, ours: true }].sort((a, b) => a.price - b.price);
 
   return (
-    <figure style={{ margin: "14px 0 0" }}>
-      <figcaption style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", marginBottom: 10, fontSize: 12, color: "var(--label-secondary)" }}>
+    <figure aria-label="Listed price by mileage" style={{ margin: "14px 0 0" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", marginBottom: 10, fontSize: 12, color: "var(--label-secondary)" }}>
         <Key swatch={<span style={{ width: 9, height: 9, borderRadius: 999, background: "var(--tint)" }} />}>This car&apos;s asking price</Key>
         <Key swatch={<span style={{ width: 4, height: 14, borderRadius: 999, background: "rgba(var(--tint-rgb), 0.45)" }} />}>Estimated range</Key>
         <Key swatch={<span style={{ width: 8, height: 8, borderRadius: 999, background: "var(--chart-context)" }} />}>Similar cars</Key>
         <button type="button" className="btn btn-sm btn-plain pressable" style={{ marginLeft: "auto" }} aria-expanded={asTable} aria-controls={tableId} onClick={() => setAsTable((open) => !open)}>
           {asTable ? "Hide table" : "Show as table"}
         </button>
-      </figcaption>
+      </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 8 }}>
         <div aria-hidden="true" className="tabular" style={{ position: "relative", width: 44, fontSize: 11, color: "var(--label-secondary)" }}>
-          {ticks(yRange[0], yRange[1], 4).map((price) => (
+          {ticks(yMin, yMax, 4).map((price) => (
             <span key={price} style={{ position: "absolute", right: 0, bottom: `${y(price)}%`, transform: "translateY(50%)" }}>
-              {shortPrice(price)}
+              {compactPrice.format(price)}
             </span>
           ))}
         </div>
         <div
           role="img"
-          aria-label={`This car asks ${formatCurrency(car.price)} at ${formatMiles(car.miles)}. Similar cars suggest ${formatCurrency(roundEstimate(estimate.low))} to ${formatCurrency(roundEstimate(estimate.high))}.`}
+          aria-label={`This car asks ${formatCurrency(car.price)} at ${formatMiles(car.miles)}. Similar cars suggest ${formatCurrency(roundEstimate(estimate.low))} to ${formatCurrency(roundEstimate(estimate.high))}. The table has all ${comparables.length} of them.`}
+          onPointerDown={pick}
           onPointerMove={pick}
-          onPointerLeave={() => setNear(null)}
+          // A finger leaves the moment it lifts; keep what it tapped until the next tap.
+          onPointerLeave={(event) => event.pointerType !== "touch" && setNear(null)}
           style={{ position: "relative", height: 210, borderBottom: "1px solid var(--separator-strong)", touchAction: "pan-y" }}
         >
-          {ticks(yRange[0], yRange[1], 4).map((price) => (
+          {ticks(yMin, yMax, 4).map((price) => (
             <span key={price} style={{ position: "absolute", insetInline: 0, bottom: `${y(price)}%`, borderTop: "1px solid var(--separator)" }} />
           ))}
           {comparables.map((comp, index) => (
@@ -207,9 +229,9 @@ function PriceByMileage({ car, estimate, comparables }: { car: { miles: number; 
         </div>
         <span />
         <div aria-hidden="true" className="tabular" style={{ position: "relative", height: 20, marginTop: 6, fontSize: 11, color: "var(--label-secondary)" }}>
-          {ticks(xRange[0], xRange[1], 4).map((miles) => (
+          {ticks(xMin, xMax, 3).map((miles) => (
             <span key={miles} style={{ position: "absolute", left: `${x(miles)}%`, transform: `translateX(-${x(miles)}%)`, whiteSpace: "nowrap" }}>
-              {shortMiles(miles)}
+              {compactMiles.format(miles)} mi
             </span>
           ))}
         </div>
@@ -217,6 +239,7 @@ function PriceByMileage({ car, estimate, comparables }: { car: { miles: number; 
 
       <div id={tableId} hidden={!asTable} style={{ maxHeight: 220, overflowY: "auto", marginTop: 12 }}>
         <table className="tabular" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, color: "var(--label-body)" }}>
+          <caption className="sr-only">This car and {comparables.length} similar ones, cheapest first</caption>
           <thead>
             <tr style={{ textAlign: "left", color: "var(--label-secondary)" }}>
               {["Year", "Mileage", "Listed for"].map((heading) => (
@@ -227,9 +250,9 @@ function PriceByMileage({ car, estimate, comparables }: { car: { miles: number; 
             </tr>
           </thead>
           <tbody>
-            {[...comparables].sort((a, b) => a.price - b.price).map((comp, index) => (
-              <tr key={index}>
-                {[comp.year, formatMiles(comp.miles), formatCurrency(comp.price)].map((cell, column) => (
+            {rows.map(({ year, miles, price, ours }, index) => (
+              <tr key={index} style={ours ? { fontWeight: 600, color: "var(--label)" } : undefined}>
+                {[ours ? `${year ?? ""} (this car)`.trim() : year, formatMiles(miles), formatCurrency(price)].map((cell, column) => (
                   <td key={column} style={{ padding: "6px 8px 6px 0", borderBottom: "1px solid var(--separator)" }}>
                     {cell}
                   </td>
