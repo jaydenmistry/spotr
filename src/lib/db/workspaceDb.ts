@@ -8,8 +8,10 @@ type Call = { operation: string; args: unknown; query: (args: never) => Promise<
  * client, so they can't reach another dealership's data by leaving out a
  * filter: a lead id from somewhere else simply doesn't exist here.
  *
- * Suppressed VINs and access requests aren't owned by a workspace, so those
- * tables behave as usual.
+ * It covers what a dealership owns: leads, their activity and messages, and
+ * the buy box. Everything else, users included, is left as it was, which is
+ * why WorkspaceDb below doesn't offer it. A new table that belongs to a
+ * workspace needs a line here and there.
  */
 export function workspaceDb(workspaceId: string) {
   /** Leads carry the workspace id, and a buy box's own id is its workspace's. */
@@ -20,9 +22,21 @@ export function workspaceDb(workspaceId: string) {
       scoped.data = Array.isArray(scoped.data) ? scoped.data.map(mark) : mark(scoped.data);
     } else {
       scoped.where = mark(scoped.where);
-      if (operation === "upsert") scoped.create = mark(scoped.create);
+      if (operation === "upsert") {
+        scoped.create = mark(scoped.create);
+        scoped.update = keepInside(scoped.update as Args, key);
+      } else if (scoped.data) {
+        scoped.data = keepInside(scoped.data as Args, key);
+      }
     }
     return query(scoped as never);
+  };
+
+  /** An update can't move a row to another workspace, or hand a lead to someone who isn't in this one. */
+  const keepInside = ({ workspace: _workspace, assignee, ...data }: Args, key: string) => {
+    delete data[key];
+    const connect = (assignee as { connect?: Args } | undefined)?.connect;
+    return assignee === undefined ? data : { ...data, assignee: connect ? { connect: { ...connect, workspaceId } } : assignee };
   };
 
   /** Activity and messages belong to a lead, so they follow its workspace. */
@@ -35,7 +49,8 @@ export function workspaceDb(workspaceId: string) {
     } else if (operation.startsWith("create") || operation === "upsert") {
       throw new Error(`${operation} on a lead's history isn't limited to a workspace; use create`);
     } else {
-      scoped.where = { AND: [scoped.where ?? {}, { lead: { workspaceId } }] };
+      const { lead, ...where } = (scoped.where ?? {}) as Args;
+      scoped.where = { ...where, lead: lead ? { AND: [lead, { workspaceId }] } : { workspaceId } };
     }
     return query(scoped as never);
   };
@@ -51,4 +66,5 @@ export function workspaceDb(workspaceId: string) {
   });
 }
 
-export type WorkspaceDb = ReturnType<typeof workspaceDb>;
+/** Only the tables that are safe to use from a route. Suppressed VINs are shared by every workspace on purpose. */
+export type WorkspaceDb = Pick<ReturnType<typeof workspaceDb>, "lead" | "buyBox" | "activity" | "message" | "suppressedVin" | "$transaction">;

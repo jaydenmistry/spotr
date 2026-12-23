@@ -125,6 +125,21 @@ describe("workspaceDb", () => {
     expect(await prisma.activity.count({ where: { leadId: "lead-north" } })).toBeGreaterThan(0);
   });
 
+  it("can't move a lead out, or hand one to someone in another workspace", async () => {
+    await south.lead.update({ where: { id: "lead-south" }, data: { workspaceId: "north", stage: "Appraisal" } });
+    expect(await prisma.lead.findUnique({ where: { id: "lead-south" } })).toMatchObject({ workspaceId: "south", stage: "Appraisal" });
+    await expect(south.lead.update({ where: { id: "lead-south" }, data: { assignee: { connect: { id: "user-north" } } } })).rejects.toThrow();
+    expect((await south.lead.update({ where: { id: "lead-south" }, data: { assignee: { connect: { id: "user-south" } } } })).assignedToId).toBe("user-south");
+  });
+
+  it("can't look up or change one entry of another lead's history", async () => {
+    const theirs = (await prisma.message.findFirst({ where: { leadId: "lead-north" } }))!;
+    expect(await south.message.findUnique({ where: { id: theirs.id } })).toBeNull();
+    expect(await workspaceDb("north").message.findUnique({ where: { id: theirs.id } })).toEqual(theirs);
+    await expect(south.message.update({ where: { id: theirs.id }, data: { content: "changed" } })).rejects.toThrow();
+    expect(await south.message.findMany({ where: { lead: { make: "Honda" } } })).toHaveLength(1);
+  });
+
   it("won't add history to a lead it can't see", async () => {
     await expect(south.message.create({ data: { leadId: "lead-north", role: "user", content: "x" } })).rejects.toThrow();
     await expect(south.activity.createMany({ data: [{ leadId: "lead-north", type: "x", summary: "x" }] })).rejects.toThrow(/isn't limited/);
