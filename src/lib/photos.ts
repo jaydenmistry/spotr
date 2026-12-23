@@ -1,4 +1,4 @@
-// Photos used on the marketing site. All are openly licensed, and the credits
+// Photos of the sample cars and the showroom. All are openly licensed, and the credits
 // on /data-sources are a condition of those licenses, so every photo needs one.
 // Files live in public/photos as `<name>-<width>.avif` and `.webp`.
 
@@ -21,6 +21,8 @@ export interface Photo {
 
 const COMMONS = "https://commons.wikimedia.org/wiki/File:";
 const BY_SA_4 = { license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" };
+const BY_2 = { license: "CC BY 2.0", licenseUrl: "https://creativecommons.org/licenses/by/2.0/" };
+const CC0 = { license: "CC0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/" };
 
 export const SHOWROOM_CREDIT: PhotoCredit = {
   subject: "Showroom at night, Munich",
@@ -45,8 +47,7 @@ export const CAR_PHOTOS = {
     {
       subject: "Ferrari 458 Italia",
       author: "Rahil Rupawala",
-      license: "CC BY 2.0",
-      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      ...BY_2,
       sourceUrl: `${COMMONS}2009_Ferrari_458_Italia_Museo_Nazionale_dell%27Automobile_Torino_01.jpg`,
     },
     [320, 960, 1600]
@@ -74,6 +75,54 @@ export const CAR_PHOTOS = {
     author: "Kevauto",
     ...BY_SA_4,
     sourceUrl: `${COMMONS}2018_Toyota_Tacoma_TRD_Sport_Double_Cab_3.5L_front,_Hagerty_6.1.19.jpg`,
+  }),
+  f150: car("ford-f150", "Black Ford F-150 XLT at the curb", {
+    subject: "Ford F-150 XLT",
+    author: "TaurusEmerald",
+    ...BY_SA_4,
+    sourceUrl: `${COMMONS}2022_Ford_F-150_XLT_Sonoma_2026.jpg`,
+  }),
+  m3: car("bmw-m3", "Orange BMW M3 Competition in a crosswalk", {
+    subject: "BMW M3 Competition",
+    author: "Oleg Yunakov",
+    ...BY_SA_4,
+    sourceUrl: `${COMMONS}A_BMW_M3.jpg`,
+  }),
+  miata: car("mazda-mx5", "Gray Mazda MX-5 Miata Club in a parking lot", {
+    subject: "Mazda MX-5 Miata Club",
+    author: "HJUdall",
+    ...CC0,
+    sourceUrl: `${COMMONS}20_Mazda_MX-5_Miata_Club.jpg`,
+  }),
+  c63: car("mercedes-c63", "Black Mercedes-AMG C 63 in a photo booth", {
+    subject: "Mercedes-AMG C 63",
+    author: "HJUdall",
+    ...CC0,
+    sourceUrl: `${COMMONS}18_Mercedes-AMG_C63_Base.jpg`,
+  }),
+  sti: car("subaru-wrx", "Blue Subaru WRX STI parked on grass", {
+    subject: "Subaru WRX STI",
+    author: "FotoSleuth",
+    ...BY_2,
+    sourceUrl: `${COMMONS}2014_Subaru_WRX_(VAF_MY15)_STI_sedan_(15880479021).jpg`,
+  }),
+  wrangler: car("jeep-wrangler", "Red Jeep Wrangler Rubicon on a street at night", {
+    subject: "Jeep Wrangler Rubicon",
+    author: "Christopher Ziemnowicz",
+    ...BY_SA_4,
+    sourceUrl: `${COMMONS}Jeep_Wrangler_Rubicon_(red)_on_Worth_Avenue_in_Palm_Beach_1of2.jpg`,
+  }),
+  rs5: car("audi-rs5", "Black Audi RS 5 Sportback in a garage", {
+    subject: "Audi RS 5 Sportback",
+    author: "Tokumeigakarinoaoshima",
+    ...BY_SA_4,
+    sourceUrl: `${COMMONS}Audi_RS5_Sportback_(3BA-F5DECL)_front.jpg`,
+  }),
+  fourRunner: car("toyota-4runner", "Green Toyota 4Runner TRD Pro", {
+    subject: "Toyota 4Runner TRD Pro",
+    author: "Jason Lawrence",
+    ...BY_2,
+    sourceUrl: `${COMMONS}Toyota_4Runner_TRD_Pro.jpg`,
   }),
 } satisfies Record<string, Photo>;
 
