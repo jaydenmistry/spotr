@@ -29,6 +29,14 @@ export const DEMO_CARS: DemoCar[] = [
   { key: "TOYOTA-TACOMA", title: "2018 Toyota Tacoma TRD Sport", year: 2018, make: "Toyota", model: "Tacoma", price: 31900, miles: 48700, distanceMiles: 19.6, city: "Duluth", photo: CAR_PHOTOS.tacoma, worth: 33000, similar: 38 },
   { key: "CHEVROLET-CORVETTE", title: "2021 Chevrolet Corvette Stingray", year: 2021, make: "Chevrolet", model: "Corvette", price: 72900, miles: 21300, distanceMiles: 24.1, city: "Marietta", photo: CAR_PHOTOS.corvette, worth: 75000, similar: 31 },
   { key: "MCLAREN-720S", title: "2018 McLaren 720S", year: 2018, make: "McLaren", model: "720S", price: 219500, miles: 11200, distanceMiles: 31.8, city: "Atlanta", photo: CAR_PHOTOS.mclaren, worth: 231500, similar: 11 },
+  { key: "FORD-F150", title: "2022 Ford F-150 XLT", year: 2022, make: "Ford", model: "F-150", price: 36500, miles: 41200, distanceMiles: 34.8, city: "Kennesaw", photo: CAR_PHOTOS.f150, worth: 42500, similar: 44 },
+  { key: "JEEP-WRANGLER", title: "2020 Jeep Wrangler Rubicon", year: 2020, make: "Jeep", model: "Wrangler", price: 36900, miles: 36800, distanceMiles: 22.3, city: "Alpharetta", photo: CAR_PHOTOS.wrangler, worth: 40500, similar: 36 },
+  { key: "SUBARU-STI", title: "2015 Subaru WRX STI", year: 2015, make: "Subaru", model: "WRX STI", price: 24800, miles: null, distanceMiles: 47.5, city: "Gainesville", photo: CAR_PHOTOS.sti, worth: 25000, similar: 18 },
+  { key: "MAZDA-MIATA", title: "2020 Mazda MX-5 Miata Club", year: 2020, make: "Mazda", model: "MX-5 Miata", price: 21900, miles: 28300, distanceMiles: 15.2, city: "Norcross", photo: CAR_PHOTOS.miata, worth: 25400, similar: 22 },
+  { key: "MERCEDES-C63", title: "2018 Mercedes-AMG C 63", year: 2018, make: "Mercedes-Benz", model: "C-Class", price: 43900, miles: 39500, distanceMiles: 28.9, city: "Buckhead", photo: CAR_PHOTOS.c63, worth: 41500, similar: 19 },
+  { key: "TOYOTA-4RUNNER", title: "2020 Toyota 4Runner TRD Pro", year: 2020, make: "Toyota", model: "4Runner", price: 42900, miles: 44100, distanceMiles: 18.7, city: "Roswell", photo: CAR_PHOTOS.fourRunner, worth: 48500, similar: 29 },
+  { key: "BMW-M3", title: "2021 BMW M3 Competition", year: 2021, make: "BMW", model: "M3", price: 66900, miles: 24700, distanceMiles: 41.6, city: "Peachtree City", photo: CAR_PHOTOS.m3, worth: 70500, similar: 26 },
+  { key: "AUDI-RS5", title: "2021 Audi RS 5 Sportback", year: 2021, make: "Audi", model: "RS 5", price: 57500, miles: 31400, distanceMiles: 9.8, city: "Suwanee", photo: CAR_PHOTOS.rs5, worth: 56500, similar: 13 },
 ];
 
 export const demoVin = (car: Pick<DemoCar, "key">) => `SPOTR-DEMO-${car.key}`;

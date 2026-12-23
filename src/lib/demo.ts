@@ -35,9 +35,17 @@ const STORIES: Record<string, Story> = {
   "TOYOTA-TACOMA": { foundHoursAgo: 120, stage: "Contacted", next: { action: "Send offer range", dueInHours: 26 } },
   "CHEVROLET-CORVETTE": { foundHoursAgo: 27 },
   "MCLAREN-720S": { foundHoursAgo: 50, note: { text: "Ask about the front-lift service.", hoursAgo: 30 } },
+  "FORD-F150": { foundHoursAgo: 2 },
+  "JEEP-WRANGLER": { foundHoursAgo: 98, stage: "Appraisal", assigned: true, note: { text: "Aftermarket lift. Check the axle seals before we commit.", hoursAgo: 25 }, next: { action: "Inspection at the shop", dueInHours: 21 } },
+  "SUBARU-STI": { foundHoursAgo: 31 },
+  "MAZDA-MIATA": { foundHoursAgo: 260, stage: "Acquired", assigned: true, offer: { amount: 20500, note: "Accepted, title in hand", hoursAgo: 52 } },
+  "MERCEDES-C63": { foundHoursAgo: 190, stage: "Lost", lost: { reason: "price_too_high", note: "Wouldn't go below $43,000" } },
+  "TOYOTA-4RUNNER": { foundHoursAgo: 0, waiting: true },
+  "BMW-M3": { foundHoursAgo: 0, waiting: true },
+  "AUDI-RS5": { foundHoursAgo: 0, waiting: true },
 };
 
-const DEMO_BUY_BOX: BuyBoxConfig = {
+export const DEMO_BUY_BOX: BuyBoxConfig = {
   yearMin: 2012,
   yearMax: 2024,
   maxMileage: 60000,
@@ -50,6 +58,8 @@ const DEMO_BUY_BOX: BuyBoxConfig = {
   makeRules: [
     { make: "Porsche", priority: "Core" },
     { make: "Toyota", priority: "Core" },
+    { make: "Ford", priority: "Core" },
+    { make: "Jeep", priority: "Opportunistic" },
     { make: "Ferrari", priority: "Opportunistic" },
     { make: "McLaren", priority: "Opportunistic" },
     { make: "Chevrolet", priority: "Opportunistic" },
