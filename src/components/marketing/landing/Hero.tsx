@@ -22,12 +22,12 @@ export function Hero() {
             until it&apos;s on your lot.
           </p>
           <div className="hero-actions">
-            <Link href="/request-access" className="btn btn-lg btn-primary pressable">
-              Request access <ArrowRight size={17} aria-hidden="true" />
+            <Link href="/demo" prefetch={false} className="btn btn-lg btn-primary pressable">
+              Try the demo <ArrowRight size={17} aria-hidden="true" />
             </Link>
-            <a href="#preview" className="btn btn-lg btn-secondary pressable">
-              Try it on five cars
-            </a>
+            <Link href="/request-access" className="btn btn-lg btn-secondary pressable">
+              Request access
+            </Link>
           </div>
         </div>
       </div>

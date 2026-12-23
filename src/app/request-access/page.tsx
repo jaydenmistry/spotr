@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SiteNav } from "@/components/marketing/SiteNav";
 import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { MotionSettings } from "../providers";
@@ -47,7 +48,7 @@ export default function RequestAccessPage() {
               ))}
             </ol>
             <p style={{ marginTop: 32, fontSize: 14, color: "var(--label-secondary)" }}>
-              Questions first? Email{" "}
+              Just looking? <Link href="/demo" prefetch={false} style={{ color: "var(--tint-text)", fontWeight: 600, textDecoration: "none" }}>Try the demo</Link>, no account needed. Questions? Email{" "}
               <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: "var(--tint-text)", fontWeight: 600, textDecoration: "none" }}>
                 {CONTACT_EMAIL}
               </a>

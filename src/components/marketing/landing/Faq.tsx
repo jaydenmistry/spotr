@@ -18,6 +18,10 @@ const FAQS = [
     a: "No. Spotr focuses on the acquisition side: finding cars, deciding which are worth pursuing, and moving them through to purchase.",
   },
   {
+    q: "Can I try it before talking to anyone?",
+    a: "Yes. The demo opens the full app in a private workspace with sample cars, no account needed. Nobody else can see what you change, and it's deleted after a day.",
+  },
+  {
     q: "How do I get access?",
     a: "Request access with a few details about your dealership. We'll reach out to set up your workspace and walk your desk through the feed, the dossier, and the pipeline.",
   },

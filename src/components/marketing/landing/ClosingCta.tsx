@@ -12,10 +12,15 @@ export function ClosingCta() {
         </div>
         <div className="closing-copy">
           <h2 className="lp-h2">Your next great buy may already be listed.</h2>
-          <p>Tell us about your buying desk and we&apos;ll set up a workspace for your team.</p>
-          <Link href="/request-access" className="btn btn-lg btn-primary pressable">
-            Request access <ArrowRight size={17} aria-hidden="true" />
-          </Link>
+          <p>Look around the full app with sample cars, or tell us about your buying desk and we&apos;ll set up your team.</p>
+          <div className="closing-actions">
+            <Link href="/demo" prefetch={false} className="btn btn-lg btn-primary pressable">
+              Try the demo <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+            <Link href="/request-access" className="btn btn-lg btn-secondary pressable">
+              Request access
+            </Link>
+          </div>
         </div>
       </div>
     </section>

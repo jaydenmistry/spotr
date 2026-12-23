@@ -51,8 +51,8 @@ export function SiteNav({ overDark = false }: { overDark?: boolean }) {
             <ThemeToggle label={false} />
           </div>
           <Link href="/login" className="btn btn-sm btn-plain pressable lp-nav-signin">Sign in</Link>
-          <Link href="/request-access" className="btn btn-sm btn-primary pressable">
-            Request access
+          <Link href="/demo" prefetch={false} className="btn btn-sm btn-primary pressable">
+            Try the demo
           </Link>
         </div>
       </nav>

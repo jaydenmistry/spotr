@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronsUpDown, RotateCcw } from "lucide-react";
 import { CarPhoto } from "@/components/marketing/CarPhoto";
@@ -154,7 +155,8 @@ export function FeedPreview() {
       </div>
 
       <p className="preview-note">
-        This runs the same scoring code as the app, on five sample cars. Scores, ranges, and max offers are Spotr estimates, not appraisals.
+        This runs the same scoring code as the app. The cars and the similar ones they&apos;re priced against are made up, and scores, ranges, and max
+        offers are Spotr estimates, not appraisals. <Link href="/demo" prefetch={false}>Open the full demo</Link>
       </p>
       <p className="sr-only" aria-live="polite">
         {`Top car: ${ranked[0].lead.listingTitle}, ${ranked[0].assessment.recommendation}, score ${ranked[0].assessment.finalOpportunityScore}.`}
