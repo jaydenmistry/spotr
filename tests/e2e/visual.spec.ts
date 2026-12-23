@@ -37,6 +37,25 @@ test("public: login", async ({ browser, theme }) => {
   await context.close();
 });
 
+test("public: demo", async ({ browser, theme, viewport, isMobile, deviceScaleFactor, userAgent }) => {
+  const context = await browser.newContext({
+    storageState: undefined, reducedMotion: "reduce", viewport, isMobile, deviceScaleFactor, userAgent,
+    // A network of its own, so the demo limit doesn't add up across tests.
+    extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${theme === "light" ? 1 : isMobile ? 2 : 3}` },
+  });
+  const page = await context.newPage();
+  await page.addInitScript((value) => localStorage.setItem("spotr-theme", value), theme);
+  await page.goto("/demo");
+  await expect(page).toHaveURL(/\/dashboard\/feed$/);
+  await settle(page);
+  await expect(page).toHaveScreenshot("demo.png", { mask: timeSensitive(page) });
+  await page.getByRole("button", { name: /^open dossier$/i }).first().click();
+  await page.getByRole("heading", { name: "Similar cars" }).evaluate((heading) => heading.scrollIntoView({ block: "start" }));
+  await settle(page);
+  await expect(page).toHaveScreenshot("similar-cars.png", { mask: timeSensitive(page) });
+  await context.close();
+});
+
 for (const { name, path } of APP_PAGES) {
   test(`app: ${name}`, async ({ page }) => {
     await page.goto(path);
