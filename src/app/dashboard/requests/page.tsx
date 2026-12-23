@@ -47,7 +47,7 @@ function EmailCheck() {
       <button type="button" className="btn btn-sm btn-secondary pressable" disabled={state.status === "sending"} onClick={test}>
         <Mail size={14} aria-hidden="true" /> Send a test email
       </button>
-      <span role="status" style={{ flex: "1 1 260px", color: state.status === "failed" ? "var(--red)" : state.status === "sent" ? "var(--green)" : "var(--label-secondary)" }}>
+      <span role={state.status === "failed" ? "alert" : "status"} style={{ flex: "1 1 260px", color: state.status === "failed" ? "var(--red)" : state.status === "sent" ? "var(--green)" : "var(--label-secondary)" }}>
         {state.text}
       </span>
     </div>

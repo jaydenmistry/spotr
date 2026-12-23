@@ -12,12 +12,13 @@ export function StartDemo() {
   const [error, setError] = useState("");
   // Effects can run twice in development; one visit should make one workspace.
   const started = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   const start = useCallback(async () => {
     const enter = async () => {
       if (await getSession()) return;
       const result = await signIn("demo", { redirect: false });
-      if (result?.error) throw new Error(result.error);
+      if (!result?.ok) throw new Error(result?.error ?? "");
     };
     // A full page load, so the dashboard starts with the new session.
     await enter().then(
@@ -32,10 +33,15 @@ export function StartDemo() {
     void start();
   }, [start]);
 
+  // The two states swap places, so hand the keyboard to whichever is showing.
+  useEffect(() => {
+    if (error) headingRef.current?.focus();
+  }, [error]);
+
   if (error) {
     return (
       <>
-        <h1 className="t-title2" style={{ marginTop: 28, color: "var(--label)" }}>The demo didn&apos;t start.</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="t-title2" style={{ marginTop: 28, color: "var(--label)", outline: "none" }}>The demo didn&apos;t start.</h1>
         <p role="alert" style={{ margin: "10px 0 24px", color: "var(--label-secondary)" }}>{error}</p>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
           <button

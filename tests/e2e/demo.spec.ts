@@ -39,6 +39,7 @@ test("demo: explains a price with similar cars, and pulls more listings", async 
   await expect(dialog.getByRole("img", { name: /^This car asks \$36,500 .* Similar cars suggest/ })).toBeVisible();
   await dialog.getByRole("button", { name: "Show as table" }).click();
   expect(await dialog.getByRole("row").count()).toBeGreaterThan(20);
+  await expect(dialog.getByRole("row", { name: /\(this car\)/ })).toContainText("$36,500");
   await page.keyboard.press("Escape");
 
   await page.goto("/dashboard");
