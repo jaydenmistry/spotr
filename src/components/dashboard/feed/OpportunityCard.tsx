@@ -334,7 +334,7 @@ export default function OpportunityCard({
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           <span style={chipStyle}>
             <Database style={{ width: 12, height: 12 }} />
-            {isSample ? "Synthetic fixture" : lead.source || "Unknown source"}
+            {isSample ? "Sample car" : lead.source || "Unknown source"}
           </span>
           <span
             style={{ ...chipStyle, ...(buyBoxMatch.excluded ? { color: "var(--red)", background: "rgba(var(--red-rgb), 0.12)" } : {}) }}

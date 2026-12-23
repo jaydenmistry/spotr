@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import axios from "axios";
 import { Search } from "lucide-react";
+import { roundEstimate } from "@/lib/opportunity";
 import type { Comparable, MarketEstimate } from "@/lib/valuation";
 import { formatCurrency, formatMiles, type LeadRecord } from "@/lib/vehicleAnalytics";
 
@@ -79,7 +80,7 @@ export function SimilarCars({ lead, sample, onEstimate }: { lead: LeadRecord; sa
       <p style={{ fontSize: 13, lineHeight: 1.5, color: "var(--label-body)" }}>
         {estimate.count} {estimate.source}, moved to this car&apos;s year and mileage, list for{" "}
         <strong className="tabular" style={{ color: "var(--label)" }}>
-          {formatCurrency(estimate.low)} to {formatCurrency(estimate.high)}
+          {formatCurrency(roundEstimate(estimate.low))} to {formatCurrency(roundEstimate(estimate.high))}
         </strong>
         .
       </p>
@@ -157,7 +158,7 @@ function PriceByMileage({ car, estimate, comparables }: { car: { miles: number; 
         </div>
         <div
           role="img"
-          aria-label={`This car asks ${formatCurrency(car.price)} at ${formatMiles(car.miles)}. Similar cars suggest ${formatCurrency(estimate.low)} to ${formatCurrency(estimate.high)}.`}
+          aria-label={`This car asks ${formatCurrency(car.price)} at ${formatMiles(car.miles)}. Similar cars suggest ${formatCurrency(roundEstimate(estimate.low))} to ${formatCurrency(roundEstimate(estimate.high))}.`}
           onPointerMove={pick}
           onPointerLeave={() => setNear(null)}
           style={{ position: "relative", height: 210, borderBottom: "1px solid var(--separator-strong)", touchAction: "pan-y" }}

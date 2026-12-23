@@ -448,7 +448,7 @@ export default function DashboardPage() {
         }
       />
 
-      <SetupChecklist
+      {!viewer?.demo && <SetupChecklist
         steps={[
           { id: "buybox", title: "Save your buy box", detail: "Tell Spotr what your desk buys", done: buyBoxSaved, href: "/dashboard/buybox" },
           {
@@ -462,7 +462,7 @@ export default function DashboardPage() {
           { id: "shortlist", title: "Shortlist a car", detail: "Watch or assign one in the feed", done: leads.some((lead) => lead.watchedAt || lead.assignedTo), href: "/dashboard/feed" },
           { id: "followup", title: "Schedule a follow-up", detail: "Set a next action in a dossier", done: leads.some((lead) => lead.nextAction), href: "/dashboard/feed" },
         ]}
-      />
+      />}
 
       <TopStats
         activeCount={leadSets.active.length}

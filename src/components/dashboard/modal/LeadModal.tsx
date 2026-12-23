@@ -344,7 +344,7 @@ export default function LeadModal({
               <Dot />
               {formatDistance(lead.distanceMiles)}
               <Dot />
-              {fixture ? "Synthetic fixture" : lead.source || "Unknown source"}
+              {fixture ? "Sample car" : lead.source || "Unknown source"}
             </p>
           </div>
         </>
@@ -642,15 +642,15 @@ export default function LeadModal({
                 <SectionCard title="Vehicle">
                   <DetailRow label="Listing" value={title} />
                   <DetailRow label="VIN" value={lead.vin || "Not supplied"} icon={Hash} />
-                  <DetailRow label="Trim" value={lead.trim || "Unknown"} />
+                  {!fixture && <DetailRow label="Trim" value={lead.trim || "Unknown"} />}
                   <DetailRow label="Mileage" value={formatMiles(lead.miles)} icon={Gauge} />
                   <DetailRow label="Location" value={[lead.city, lead.state].filter(Boolean).join(", ") || "Unknown"} icon={MapPin} />
                   <DetailRow label="Distance" value={formatDistance(lead.distanceMiles)} />
                 </SectionCard>
 
                 <SectionCard title="Source & freshness">
-                  <DetailRow label="Source" value={fixture ? "Synthetic fixture (demo)" : lead.source || "Unknown"} />
-                  <DetailRow
+                  <DetailRow label="Source" value={fixture ? "Made up for the demo" : lead.source || "Unknown"} />
+                  {!fixture && <DetailRow
                     label="Verify with"
                     value={
                       <span
@@ -669,7 +669,7 @@ export default function LeadModal({
                         {checkable ? "VIN + listing link" : "Needs source check"}
                       </span>
                     }
-                  />
+                  />}
                   <DetailRow
                     label="Found by Spotr"
                     icon={Clock}
