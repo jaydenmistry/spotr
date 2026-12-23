@@ -8,6 +8,7 @@ import { Crosshair, Inbox, LayoutGrid, LogOut, Package, Radar, Search, type Luci
 import Link from "next/link";
 import { SpotrLogo } from "@/components/ui/SpotrLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { DemoBanner } from "@/components/dashboard/DemoBanner";
 import { CommandPaletteProvider, useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { Kbd, usePaletteShortcutLabel } from "@/components/ui/Kbd";
 import { spring } from "@/lib/motion";
@@ -168,7 +169,7 @@ function PaletteButton() {
   );
 }
 
-function Sidebar({ pathname, email, admin }: { pathname: string; email?: string | null; admin: boolean }) {
+function Sidebar({ pathname, name, admin }: { pathname: string; name?: string | null; admin: boolean }) {
   return (
     <nav
       aria-label="Primary"
@@ -227,10 +228,10 @@ function Sidebar({ pathname, email, admin }: { pathname: string; email?: string 
               flexShrink: 0,
             }}
           >
-            {(email?.[0] ?? "S").toUpperCase()}
+            {(name?.[0] ?? "S").toUpperCase()}
           </span>
           <span
-            title={email ?? undefined}
+            title={name ?? undefined}
             style={{
               flex: 1,
               minWidth: 0,
@@ -241,7 +242,7 @@ function Sidebar({ pathname, email, admin }: { pathname: string; email?: string 
               whiteSpace: "nowrap",
             }}
           >
-            {email ?? "Signed in"}
+            {name ?? "Signed in"}
           </span>
           <button
             type="button"
@@ -396,13 +397,15 @@ export function DashboardShell({
 
   if (status === "authenticated") {
     const admin = isAdmin(data?.user?.role);
+    const demo = data?.user?.demo === true;
     return (
       <CommandPaletteProvider isAdmin={admin}>
         <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-          <Sidebar pathname={pathname} email={data?.user?.email} admin={admin} />
+          <Sidebar pathname={pathname} name={demo ? "Demo visitor" : data?.user?.email} admin={admin} />
           <TabBar pathname={pathname} admin={admin} />
           <main className="app-main">
             <CompactTopBar />
+            {demo && <DemoBanner />}
             {children}
           </main>
         </div>

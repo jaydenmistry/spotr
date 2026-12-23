@@ -438,6 +438,23 @@ input[type="range"] { accent-color: var(--tint); }
   .show-compact { display: none !important; }
 }
 
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 9px 2.25rem;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--label-body);
+  background: rgba(var(--tint-rgb), 0.1);
+  border-bottom: 1px solid rgba(var(--tint-rgb), 0.22);
+}
+.demo-banner strong { font-weight: 600; color: var(--label); }
+.demo-banner a { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; font-weight: 600; color: var(--tint-text); text-decoration: none; }
+@media (max-width: 900px) { .demo-banner { padding-inline: 16px; } }
+
 .page {
   padding: 2rem 2.25rem 3rem;
   max-width: 1480px;

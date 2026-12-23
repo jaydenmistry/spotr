@@ -6,6 +6,7 @@ import type { BuyBoxConfig } from "@/lib/buyBox";
 import { prisma } from "@/lib/db/prisma";
 import { DEMO_CARS, demoListing, demoVin, type DemoCar } from "@/lib/demoCars";
 import { buildNextActionDetail, buildNoteDetail, buildOfferDetail, buildOutcomeDetail, buildStageDetail, type OutcomeReasonCode } from "@/lib/followUp";
+import { DEMOS_FULL } from "@/lib/login";
 import type { Stage } from "@/lib/stages";
 import { formatCurrency } from "@/lib/vehicleAnalytics";
 
@@ -13,7 +14,6 @@ const HOUR_MS = 60 * 60 * 1000;
 export const DEMO_LIFETIME_MS = 24 * HOUR_MS;
 /** Far more than a day of visitors; only here so a bot can't fill the disk. */
 export const MAX_DEMOS = 500;
-export const DEMO_FULL = "DemoFull";
 
 /** What happened to a car before the visitor arrived. Times are in hours, so the demo always looks current. */
 interface Story {
@@ -107,7 +107,7 @@ export async function deleteExpiredDemos(now = new Date()) {
 export async function createDemo(now = new Date()) {
   // Starting a demo is the only thing that adds demo data, so it's also when old ones are cleared.
   await deleteExpiredDemos(now);
-  if ((await prisma.workspace.count({ where: { kind: "demo" } })) >= MAX_DEMOS) throw new Error(DEMO_FULL);
+  if ((await prisma.workspace.count({ where: { kind: "demo" } })) >= MAX_DEMOS) throw new Error(DEMOS_FULL);
 
   return prisma.$transaction(async (tx) => {
     const { id: workspaceId } = await tx.workspace.create({ data: { kind: "demo", expiresAt: new Date(now.getTime() + DEMO_LIFETIME_MS) } });
