@@ -438,7 +438,7 @@ describe("Inventory Page - Honest labels", () => {
     render(<InventoryPage />);
     await screen.findByText("Ferrari 458");
     expect(screen.getByText("Projected up · 12 months")).toBeTruthy();
-    expect(screen.getByText("Spotr estimate (heuristic), not market data")).toBeTruthy();
+    expect(screen.getByText("Projection is a heuristic, not market data")).toBeTruthy();
     expect(screen.queryByText(/verified|great deal|overpriced|buy watch|sell risk/i)).toBeNull();
   });
 });

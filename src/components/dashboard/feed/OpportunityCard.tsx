@@ -419,7 +419,7 @@ export default function OpportunityCard({
               style={{ marginLeft: "auto", color: "var(--label-secondary)" }}
             >
               <ExternalLink style={{ width: 14, height: 14 }} />
-              Listing
+              {isSample ? "Photo credit" : "Listing"}
             </a>
           )}
         </div>

@@ -690,7 +690,7 @@ export default function LeadModal({
                       className="btn btn-sm btn-plain pressable"
                       style={{ marginTop: 12, paddingLeft: 10 }}
                     >
-                      View original listing <ExternalLink style={{ width: 13, height: 13 }} />
+                      {fixture ? "Photo credit" : "View original listing"} <ExternalLink style={{ width: 13, height: 13 }} />
                     </a>
                   )}
                 </SectionCard>

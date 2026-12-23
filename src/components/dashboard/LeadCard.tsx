@@ -16,7 +16,7 @@ import {
 } from "@/lib/vehicleAnalytics";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
 import { isTerminalStage } from "@/lib/stages";
-import { roundEstimate } from "@/lib/opportunity";
+import { isFixtureLead, roundEstimate } from "@/lib/opportunity";
 import { getFollowUpStatus } from "@/lib/followUp";
 
 // The projection comes from fixed rules, so it's worded as one, never as market movement.
@@ -112,7 +112,7 @@ export default function LeadCard({
         </div>
 
         {/* Something to check the car against; Spotr doesn't verify it itself. */}
-        {hasVinAndLink(lead) && (
+        {(isFixtureLead(lead) || hasVinAndLink(lead)) && (
           <div
             style={{
               position: "absolute",
@@ -131,7 +131,7 @@ export default function LeadCard({
               border: "1px solid var(--separator-strong)",
             }}
           >
-            VIN + link
+            {isFixtureLead(lead) ? "Sample" : "VIN + link"}
           </div>
         )}
 
@@ -308,7 +308,7 @@ export default function LeadCard({
                 color: spread > 0 ? "var(--green)" : "var(--label-secondary)",
               }}
             >
-              {formatSignedCurrency(spread)} vs asking · heuristic
+              {formatSignedCurrency(spread)} vs asking · {lead.market ? `${lead.market.count} similar cars` : "heuristic"}
             </p>
           </div>
 
@@ -343,7 +343,7 @@ export default function LeadCard({
             }}
           >
             {/* Heuristic label, not a comp count — getVehicleAnalytics has no real comps. */}
-            <span>Spotr estimate (heuristic), not market data</span>
+            <span>Projection is a heuristic, not market data</span>
             <span>{formatSignedPercent(analytics.projectedChangePercent)}</span>
           </div>
 
@@ -369,7 +369,7 @@ export default function LeadCard({
               }}
               className="pressable hover-fill"
             >
-              Verify listing <ExternalLink style={{ width: 11, height: 11 }} />
+              {isFixtureLead(lead) ? "Photo credit" : "Verify listing"} <ExternalLink style={{ width: 11, height: 11 }} />
             </a>
           )}
         </div>
