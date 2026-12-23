@@ -49,6 +49,9 @@ function relativeTime(iso: string, now: Date) {
   return deltaMs >= 0 ? `in ${value}` : `${value} ago`;
 }
 
+/** The page's clock ticks once a minute, so a car pulled since the last tick looks slightly early. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+
 /**
  * Compact record-age from the timestamp we already have. `createdAt` is when
  * Spotr first ingested/recorded the listing — NOT a verified seller posting
@@ -60,8 +63,9 @@ function listedAgeLabel(iso: string | null | undefined, now: Date) {
   if (!iso) return "Age unknown";
   const seenAt = new Date(iso).getTime();
   if (!Number.isFinite(seenAt)) return "Age unknown";
-  const days = Math.floor((now.getTime() - seenAt) / 86_400_000);
-  if (days < 0) return "Age unknown";
+  const age = now.getTime() - seenAt;
+  if (age < -CLOCK_SLACK_MS) return "Age unknown";
+  const days = Math.max(0, Math.floor(age / 86_400_000));
   if (days === 0) return "Seen today";
   if (days < 7) return `Seen ${days}d ago`;
   if (days < 30) return `Seen ${Math.floor(days / 7)}w ago`;

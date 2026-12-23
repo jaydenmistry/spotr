@@ -89,6 +89,11 @@ describe("BoardLeadCard listing freshness", () => {
     expect(screen.getByText("Age unknown")).toBeTruthy();
   });
 
+  it("shows a car pulled since the page's last clock tick as seen today", () => {
+    render(<BoardLeadCard lead={lead({ createdAt: new Date(NOW.getTime() + 40_000).toISOString() })} now={NOW} onClick={() => {}} />);
+    expect(screen.getByText("Seen today")).toBeTruthy();
+  });
+
   it("discloses the timestamp is Spotr record time, not a verified posting time", () => {
     render(<BoardLeadCard lead={lead()} onClick={() => {}} now={NOW} />);
     const age = screen.getByText("Seen 3d ago");
