@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Privacy"
       title="Privacy policy"
-      updated="October 29, 2026"
+      updated="December 24, 2026"
       intro="Spotr collects only what it needs to help dealer buying desks evaluate vehicles. We don't sell personal information, and we don't use it for advertising."
     >
       <h2>What we collect</h2>
@@ -35,6 +35,10 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Practice chat.</strong> Messages you type in the practice chat, and the simulated replies.
+        </li>
+        <li>
+          <strong>The demo.</strong> Trying it creates a temporary workspace of sample cars. We don&apos;t ask who you are, and the
+          workspace and everything you did in it are deleted about a day later.
         </li>
       </ul>
 

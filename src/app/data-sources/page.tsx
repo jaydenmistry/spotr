@@ -49,6 +49,12 @@ export default function DataSourcesPage() {
         Confidence reflects how complete a listing&apos;s data is — it is not a statistical confidence interval.
       </p>
 
+      <p>
+        When Spotr has similar cars to compare with, the retail estimate is the middle of what they last listed for, adjusted to this
+        car&apos;s year and mileage. Listed prices aren&apos;t sale prices. Without similar cars, the estimate is anchored to the asking price
+        and labeled that way.
+      </p>
+
       <h2>What Spotr doesn&apos;t do</h2>
       <div className="prose-callout">
         <p>
@@ -60,8 +66,8 @@ export default function DataSourcesPage() {
 
       <h2>Sample data</h2>
       <p>
-        Product previews on this site use clearly labeled sample data. Sample listings are never mixed into a
-        dealership&apos;s workspace.
+        The demo and the previews on this site use made-up cars, priced against simulated listings. Only the photos are real. Sample
+        cars are never mixed into a dealership&apos;s workspace.
       </p>
 
       <h2 id="photos">Photos</h2>
