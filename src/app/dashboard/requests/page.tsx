@@ -28,6 +28,32 @@ const STATUS_META: Record<AccessRequestStatus, { label: string; color: string }>
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
+/** Whether alerts about new requests will reach anyone, answered by sending one. */
+function EmailCheck() {
+  const [state, setState] = useState<{ status: "idle" | "sending" | "sent" | "failed"; text: string }>({ status: "idle", text: "Get an email when someone asks for access." });
+
+  const test = async () => {
+    setState({ status: "sending", text: "Sending…" });
+    try {
+      const { data } = await axios.post<{ to: string }>("/api/access-requests/test-email");
+      setState({ status: "sent", text: `Sent to ${data.to}. If it's not there in a minute, check spam.` });
+    } catch (err) {
+      setState({ status: "failed", text: (axios.isAxiosError(err) && err.response?.data?.error) || "Couldn't send it. Please try again." });
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px", marginBottom: 18, fontSize: 13 }}>
+      <button type="button" className="btn btn-sm btn-secondary pressable" disabled={state.status === "sending"} onClick={test}>
+        <Mail size={14} aria-hidden="true" /> Send a test email
+      </button>
+      <span role="status" style={{ flex: "1 1 260px", color: state.status === "failed" ? "var(--red)" : state.status === "sent" ? "var(--green)" : "var(--label-secondary)" }}>
+        {state.text}
+      </span>
+    </div>
+  );
+}
+
 export default function AccessRequestsPage() {
   const [requests, setRequests] = useState<AccessRequestRow[] | null>(null);
   const [error, setError] = useState<"failed" | "forbidden" | null>(null);
@@ -122,6 +148,8 @@ export default function AccessRequestsPage() {
           }))}
         />
       </div>
+
+      {requests !== null && !error && <EmailCheck />}
 
       {actionError && (
         <p role="alert" className="pop-in" style={{ marginBottom: 14, padding: "11px 16px", borderRadius: "var(--radius-md)", background: "rgba(var(--red-rgb), 0.1)", color: "var(--red)", fontSize: 13 }}>

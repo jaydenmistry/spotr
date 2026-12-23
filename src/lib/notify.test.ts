@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const rateLimit = vi.fn(() => true);
 vi.mock("@/lib/rateLimit", () => ({ rateLimit: () => rateLimit() }));
 
-import { notifyAccessRequest } from "./notify";
+import { notifyAccessRequest, sendTestEmail } from "./notify";
 
 const fetchMock = vi.fn();
 
@@ -48,5 +48,23 @@ describe("notifyAccessRequest", () => {
     rateLimit.mockReturnValueOnce(false);
     await notifyAccessRequest();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendTestEmail", () => {
+  it("says when email isn't set up, treating blank settings as missing", async () => {
+    vi.stubEnv("RESEND_API_KEY", "key");
+    vi.stubEnv("ACCESS_REQUEST_EMAIL", "  ");
+    expect(await sendTestEmail()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("passes on Resend's own explanation", async () => {
+    vi.stubEnv("RESEND_API_KEY", " key ");
+    vi.stubEnv("ACCESS_REQUEST_EMAIL", "owner@example.com");
+    expect(await sendTestEmail()).toBe("owner@example.com");
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer key");
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ message: "You can only send testing emails to your own email address" }), { status: 403 }));
+    await expect(sendTestEmail()).rejects.toThrow("Resend responded 403: You can only send testing emails to your own email address");
   });
 });
