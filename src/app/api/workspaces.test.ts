@@ -1,16 +1,12 @@
 // Two dealerships in one real database, through the real routes. Mocks would
 // only prove that a filter was written; this proves that it works.
-import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-const { dir } = vi.hoisted(() => {
-  const [fs, os, path] = [require("node:fs"), require("node:os"), require("node:path")] as [typeof import("node:fs"), typeof import("node:os"), typeof import("node:path")];
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spotr-workspaces-"));
-  process.env.DATABASE_URL = `file:${path.join(dir, "test.db")}`;
+const database = await vi.hoisted(async () => {
   process.env.GEMINI_API_KEY = "test-key";
-  return { dir };
+  return (await import("@/test/database")).createTestDatabase();
 });
 
 const getServerSession = vi.fn();
@@ -47,7 +43,6 @@ const car = (workspaceId: string) => ({
 });
 
 beforeAll(async () => {
-  execFileSync(process.execPath, ["prisma/migrate.js"], { stdio: "ignore" });
   for (const name of ["north", "south"]) {
     await prisma.workspace.create({ data: { id: name } });
     await prisma.user.create({ data: { id: `user-${name}`, email: `${name}@example.com`, password: "!", workspaceId: name } });
@@ -55,11 +50,11 @@ beforeAll(async () => {
     await prisma.activity.create({ data: { leadId: `lead-${name}`, type: "note_added", summary: `Note from ${name}` } });
     await prisma.message.create({ data: { leadId: `lead-${name}`, role: "user", content: `Message from ${name}` } });
   }
-}, 30_000);
+});
 
 afterAll(async () => {
   await prisma.$disconnect();
-  rmSync(dir, { recursive: true, force: true });
+  database.remove();
 });
 
 describe("someone else's lead", () => {

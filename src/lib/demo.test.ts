@@ -1,0 +1,144 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const database = await vi.hoisted(async () => {
+  process.env.MARKETCHECK_API_KEY = "real-key";
+  process.env.GEMINI_API_KEY = "test-key";
+  return (await import("@/test/database")).createTestDatabase();
+});
+
+const getServerSession = vi.fn();
+vi.mock("next-auth", () => ({ getServerSession: () => getServerSession() }));
+const rateLimit = vi.fn((_key: string, _limit: number, _windowMs: number) => true);
+vi.mock("@/lib/rateLimit", () => ({ rateLimit: (key: string, limit: number, windowMs: number) => rateLimit(key, limit, windowMs), clientIp: () => "test-ip" }));
+const provider = vi.hoisted(() => vi.fn(() => Promise.reject(new Error("the demo must never call a provider"))));
+vi.mock("axios", async (importOriginal) => ({ default: { ...(await importOriginal<typeof import("axios")>()).default, get: provider } }));
+
+import * as accessRequests from "@/app/api/access-requests/route";
+import * as chat from "@/app/api/chat/route";
+import * as action from "@/app/api/leads/action/route";
+import * as comparables from "@/app/api/leads/comparables/route";
+import * as feed from "@/app/api/leads/feed/route";
+import * as pull from "@/app/api/leads/fetch/route";
+import * as leads from "@/app/api/leads/route";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db/prisma";
+import { createDemo, deleteExpiredDemos, DEMO_LIFETIME_MS } from "./demo";
+import { DEMO_CARS } from "./demoCars";
+
+type Visitor = Awaited<ReturnType<typeof createDemo>>;
+interface FeedLead {
+  id: string;
+  vin: string;
+  listingTitle: string;
+  market: { count: number } | null;
+  assessment: { recommendation: string; estimatedRange: { source: string } };
+}
+
+const as = (visitor: Visitor) => getServerSession.mockResolvedValue({ user: { ...visitor, demo: true } });
+const send = (body: unknown) => new Request("http://test/api", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const readFeed = async (query = "") => (await (await feed.GET(new Request(`http://test/api${query}`))).json()) as { leads: FeedLead[]; total: number; buyBoxPersisted: boolean };
+
+beforeAll(async () => {
+  await prisma.lead.create({
+    data: { id: "real", workspaceId: "default", vin: "1HGCM82633A004352", make: "Honda", model: "Accord", year: 2020, miles: 30000, price: 24000, vdp_url: "https://dealer.example/1", photo_url: "https://dealer.example/1.jpg" },
+  });
+});
+beforeEach(() => vi.clearAllMocks());
+afterAll(async () => {
+  await prisma.$disconnect();
+  database.remove();
+});
+
+describe("a visitor's demo", () => {
+  it("opens on sample cars priced against similar ones", async () => {
+    as(await createDemo());
+    const { leads: cars, buyBoxPersisted } = await readFeed();
+    expect(cars.length).toBeGreaterThan(4);
+    expect(cars.every(({ vin }) => vin.startsWith("SPOTR-DEMO-"))).toBe(true);
+    expect(cars.filter(({ market }) => market).every(({ assessment }) => assessment.estimatedRange.source === "comparables")).toBe(true);
+    expect(new Set(cars.map(({ assessment }) => assessment.recommendation)).size).toBeGreaterThan(2);
+    expect(buyBoxPersisted).toBe(true);
+  });
+
+  it("never shows the dealership's cars, or lets anyone near its requests", async () => {
+    as(await createDemo());
+    expect((await (await leads.GET()).json()).map(({ id }: { id: string }) => id)).not.toContain("real");
+    expect((await action.POST(send({ leadId: "real", action: "watch" }))).status).toBe(404);
+    expect((await accessRequests.GET()).status).toBe(403);
+  });
+
+  it("is private: one visitor's changes don't reach another", async () => {
+    const [first, second] = [await createDemo(), await createDemo()];
+    as(first);
+    const before = await readFeed();
+    const [car] = before.leads;
+    expect((await action.POST(send({ leadId: car.id, action: "pass", reason: "price_too_high" }))).status).toBe(200);
+    expect((await readFeed()).total).toBe(before.total - 1);
+    as(second);
+    expect((await readFeed()).total).toBe(before.total);
+    expect((await action.POST(send({ leadId: car.id, action: "unpass" }))).status).toBe(404);
+  });
+
+  it("explains each estimate with its similar cars", async () => {
+    as(await createDemo());
+    const car = (await readFeed()).leads.find(({ market }) => market)!;
+    const body = await (await comparables.GET(new Request(`http://test/api?leadId=${car.id}`))).json();
+    expect(body.provider).toBe("Sample data");
+    expect(body.estimate).toEqual(car.market);
+    expect(body.comparables).toHaveLength(car.market!.count);
+  });
+
+  it("pulls the remaining sample cars without calling the provider", async () => {
+    as(await createDemo());
+    const { total } = await readFeed();
+    const waiting = DEMO_CARS.length - (await (await leads.GET()).json()).length;
+    expect(await (await pull.POST(send({ limit: 1000 }))).json()).toMatchObject({ count: waiting });
+    expect((await readFeed()).total).toBe(total + waiting);
+    expect(await (await pull.POST(send({ limit: 1000 }))).json()).toMatchObject({ count: 0, message: expect.stringContaining("already pulled") });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("limits practice chat, which costs real API calls", async () => {
+    const visitor = await createDemo();
+    as(visitor);
+    rateLimit.mockImplementation((key) => !key.startsWith("chat-demo"));
+    const [car] = (await readFeed()).leads;
+    expect((await chat.POST(send({ leadId: car.id, message: "Hi" }))).status).toBe(429);
+    rateLimit.mockImplementation(() => true);
+  });
+});
+
+describe("cleaning up", () => {
+  it("deletes demos after a day, and nothing else", async () => {
+    const start = new Date();
+    const old = await createDemo(new Date(start.getTime() - DEMO_LIFETIME_MS - 1000));
+    const fresh = await createDemo(start);
+    await deleteExpiredDemos(start);
+    expect(await prisma.workspace.findUnique({ where: { id: old.workspaceId } })).toBeNull();
+    expect(await prisma.user.findUnique({ where: { id: old.id } })).toBeNull();
+    expect(await prisma.lead.count({ where: { workspaceId: old.workspaceId } })).toBe(0);
+    expect(await prisma.lead.count({ where: { workspaceId: fresh.workspaceId } })).toBeGreaterThan(0);
+    expect(await prisma.lead.findUnique({ where: { id: "real" } })).not.toBeNull();
+  });
+});
+
+describe("starting one", () => {
+  const authorize = () => (authOptions.providers.find((entry) => (entry as { options: { id?: string } }).options.id === "demo") as any).options.authorize({}, { headers: {} });
+
+  it("needs no account, and gives no rights beyond the demo", async () => {
+    expect(await authorize()).toMatchObject({ role: "member", email: expect.stringMatching(/@demo\.invalid$/) });
+  });
+
+  it("stops someone from starting demos in bulk", async () => {
+    rateLimit.mockReturnValueOnce(false);
+    const before = await prisma.workspace.count();
+    await expect(authorize()).rejects.toThrow("TooManyDemos");
+    expect(await prisma.workspace.count()).toBe(before);
+  });
+
+  it("can't be opened with a password", async () => {
+    const { email } = await createDemo();
+    const signIn = (authOptions.providers[0] as any).options.authorize;
+    for (const password of ["!", "", "password"]) expect(await signIn({ email, password }, { headers: {} })).toBeNull();
+  });
+});
