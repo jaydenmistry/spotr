@@ -64,6 +64,8 @@
   --purple: #bf5af2;
   --purple-rgb: 191, 90, 242;
   --teal: #64d2ff;
+  /* The dots a chart's highlighted one is compared with: 3:1 on cards, clearly not a color. */
+  --chart-context: #8b8b96;
 
   /* ── Materials (translucent layers) ─────────────────────── */
   --material-thick: rgba(var(--surface-rgb), 0.78);
@@ -132,6 +134,7 @@
   --label-body: #36363b;
   --label-secondary: #6e6e73;
   --label-tertiary: #a1a1a6;
+  --chart-context: #8a8a91;
   --ink-rgb: 0, 0, 0;
 
   --separator: rgba(var(--ink-rgb), 0.08);

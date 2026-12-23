@@ -39,7 +39,9 @@ import type { FeedAction } from "@/lib/feedActions";
 import { assignToggle, type Viewer } from "@/lib/leadAssignee";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
 import { outcomeReasonLabel, parseActivityDetail, type ActivityRecord } from "@/lib/followUp";
+import type { MarketEstimate } from "@/lib/valuation";
 import { ScoreBreakdown } from "../ScoreBreakdown";
+import { SimilarCars } from "./SimilarCars";
 import ActivityTimeline from "./ActivityTimeline";
 import FollowUpPanel from "./FollowUpPanel";
 import RecordOfferForm from "./RecordOfferForm";
@@ -116,6 +118,7 @@ function SourceTag({
 }) {
   const colors: Record<string, string> = {
     provider: "var(--blue)",
+    comparables: "var(--blue)",
     heuristic: "var(--purple)",
     setting: "var(--green)",
     assumption: "var(--yellow)",
@@ -303,6 +306,13 @@ export default function LeadModal({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead.id, assessmentProp]);
+
+  // A lookup replaces the asking-price heuristic, here only: results aren't kept.
+  const applyEstimate = async (market: MarketEstimate) => {
+    const config = await axios.get<{ config: BuyBoxConfig }>("/api/buybox").then((res) => res.data.config, () => DEFAULT_BUY_BOX);
+    setLead((current) => ({ ...current, market }));
+    setAssessment(getOpportunityAssessment({ ...lead, market }, config));
+  };
 
   const checkable = hasVinAndLink(lead);
   const fixture = isFixtureLead(lead);
@@ -617,6 +627,12 @@ export default function LeadModal({
                   </SectionCard>
                 </motion.div>
               )}
+
+              <motion.div variants={listItem}>
+                <SectionCard title="Similar cars">
+                  <SimilarCars key={lead.id} lead={lead} sample={fixture} onEstimate={fixture ? undefined : applyEstimate} />
+                </SectionCard>
+              </motion.div>
 
               {/* ── Vehicle + provenance ─────────────────────── */}
               <motion.div
