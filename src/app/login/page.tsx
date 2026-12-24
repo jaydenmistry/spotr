@@ -157,7 +157,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p style={{ marginTop: 18, fontSize: 14, color: "var(--label-secondary)", textAlign: "center" }}>
+          <p style={{ marginTop: 18, fontSize: 14, color: "var(--label-secondary)", textAlign: "center", textWrap: "balance" }}>
             New to Spotr?{" "}
             <Link href="/request-access" style={{ color: "var(--tint-text)", fontWeight: 600, textDecoration: "none" }}>
               Request access
