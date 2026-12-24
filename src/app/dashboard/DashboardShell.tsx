@@ -405,7 +405,7 @@ export function DashboardShell({
           <TabBar pathname={pathname} admin={admin} />
           <main className="app-main">
             <CompactTopBar />
-            {demo && <DemoBanner />}
+            {demo && <DemoBanner onFeed={pathname === "/dashboard/feed"} />}
             {children}
           </main>
         </div>
