@@ -75,15 +75,16 @@ const SIMILAR_ROWS = 50;
 const ENOUGH_OF_ONE_TRIM = 10;
 
 /**
- * Cars like this one that left dealers' sites in the last 90 days, with the
- * last price each was listed for (Marketcheck doesn't know what they sold for).
+ * Cars like this one that left dealers' sites in the last 90 days (all this
+ * endpoint covers), with the last price each was listed for: Marketcheck
+ * doesn't know what they sold for.
  * One metered call. Marketcheck's terms don't allow keeping the results, so
  * they go straight back to whoever asked and are never stored.
  */
 export async function findSimilarSold(
   apiKey: string,
   car: { year: number; make: string; model: string; trim: string | null; zip: string }
-): Promise<Comparable[]> {
+): Promise<{ cars: Comparable[]; sameTrim: boolean }> {
   const { data } = await axios.get<{ listings?: MarketcheckListing[] }>("https://api.marketcheck.com/v2/search/car/recents", {
     params: {
       api_key: apiKey,
@@ -93,7 +94,6 @@ export async function findSimilarSold(
       zip: car.zip,
       radius: 100,
       sold: true,
-      last_seen_days: "90-*",
       rows: SIMILAR_ROWS,
       sort_by: "last_seen",
       sort_order: "desc",
@@ -102,10 +102,7 @@ export async function findSimilarSold(
   });
 
   const priced = (data.listings ?? []).filter(({ build, price, miles }) => build?.year && price && miles);
-  const sameTrim = priced.filter(({ build }) => car.trim && build?.trim === car.trim);
-  return (sameTrim.length >= ENOUGH_OF_ONE_TRIM ? sameTrim : priced).map(({ build, price, miles }) => ({
-    year: build!.year!,
-    miles: miles!,
-    price: price!,
-  }));
+  const matching = priced.filter(({ build }) => car.trim && build?.trim === car.trim);
+  const sameTrim = matching.length >= ENOUGH_OF_ONE_TRIM;
+  return { sameTrim, cars: (sameTrim ? matching : priced).map(({ build, price, miles }) => ({ year: build!.year!, miles: miles!, price: price! })) };
 }

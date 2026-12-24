@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { mapMarketcheckListing } from "./marketcheck";
+import axios from "axios";
+import { findSimilarSold, mapMarketcheckListing } from "./marketcheck";
 
 const fullListing = {
   vin: "WP0AB2A99KS123456",
@@ -58,5 +59,30 @@ describe("trim write-path integrity", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("findSimilarSold", () => {
+  const car = { year: 2021, make: "Honda", model: "Accord", trim: "Sport", zip: "30043" };
+  const sold = (trim: string, overrides: object = {}) => ({ price: 24000, miles: 30000, build: { year: 2021, make: "Honda", model: "Accord", trim }, ...overrides });
+  const answer = (listings: object[]) => vi.spyOn(axios, "get").mockResolvedValue({ data: { listings } });
+
+  it("makes one search near the car, a model year either side", async () => {
+    const get = answer([]);
+    await findSimilarSold("key", car);
+    expect(get).toHaveBeenCalledOnce();
+    expect(get.mock.calls[0][1]).toMatchObject({ params: { make: "Honda", model: "Accord", year_range: "2020-2022", zip: "30043", sold: true, rows: 50 } });
+  });
+
+  it("sticks to the same trim when there are enough of them", async () => {
+    answer([...Array.from({ length: 10 }, () => sold("Sport")), sold("Touring", { price: 31000 })]);
+    expect(await findSimilarSold("key", car)).toMatchObject({ sameTrim: true, cars: { length: 10 } });
+    answer([...Array.from({ length: 9 }, () => sold("Sport")), sold("Touring")]);
+    expect(await findSimilarSold("key", car)).toMatchObject({ sameTrim: false, cars: { length: 10 } });
+  });
+
+  it("skips listings without a price, mileage or year", async () => {
+    answer([sold("Sport"), sold("Sport", { price: undefined }), sold("Sport", { miles: 0 }), sold("Sport", { build: undefined })]);
+    expect((await findSimilarSold("key", car)).cars).toEqual([{ year: 2021, miles: 30000, price: 24000 }]);
   });
 });
