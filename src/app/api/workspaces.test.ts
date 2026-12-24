@@ -130,6 +130,8 @@ describe("workspaceDb", () => {
     expect(await prisma.lead.findUnique({ where: { id: "lead-south" } })).toMatchObject({ workspaceId: "south", stage: "Appraisal" });
     await expect(south.lead.update({ where: { id: "lead-south" }, data: { assignee: { connect: { id: "user-north" } } } })).rejects.toThrow();
     expect((await south.lead.update({ where: { id: "lead-south" }, data: { assignee: { connect: { id: "user-south" } } } })).assignedToId).toBe("user-south");
+    // A bare id would skip that check, so it isn't accepted at all.
+    await expect(south.lead.updateMany({ data: { assignedToId: "user-north" } })).rejects.toThrow(/assignee\.connect/);
   });
 
   it("can't look up or change one entry of another lead's history", async () => {

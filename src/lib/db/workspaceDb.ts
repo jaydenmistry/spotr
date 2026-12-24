@@ -35,6 +35,8 @@ export function workspaceDb(workspaceId: string) {
   /** An update can't move a row to another workspace, or hand a lead to someone who isn't in this one. */
   const keepInside = ({ workspace: _workspace, assignee, ...data }: Args, key: string) => {
     delete data[key];
+    // A plain id can't be checked here; connecting fails if they're from another workspace.
+    if (data.assignedToId) throw new Error("Assign a lead with assignee.connect, not assignedToId");
     const connect = (assignee as { connect?: Args } | undefined)?.connect;
     return assignee === undefined ? data : { ...data, assignee: connect ? { connect: { ...connect, workspaceId } } : assignee };
   };
