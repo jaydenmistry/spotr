@@ -17,7 +17,7 @@ A used-car manager spends a lot of their day scrolling listings and doing the sa
 - **Inventory.** A searchable, filterable grid of everything that's been pulled in.
 - **Command palette.** Press ⌘K (or Ctrl+K) to jump anywhere or run an action, plus `g` shortcuts for navigation.
 
-![Moving through the feed with j, opening a dossier with o, then jumping to the pipeline with ⌘K](docs/screenshots/demo.webp)
+![Opening the top car's dossier from the keyboard, checking its price against similar cars, then jumping to the pipeline with ⌘K and pulling more sample listings](docs/screenshots/demo.webp)
 
 | Dark (default) | Light |
 | --- | --- |
