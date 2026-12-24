@@ -8,7 +8,7 @@ export function DemoBanner({ onFeed }: { onFeed: boolean }) {
       <p>
         <strong>You&apos;re in a private demo</strong> with made-up cars and prices.
         <span className="hide-compact">
-          {onFeed ? " Open the top car to see why it ranks first." : " Only you can see your changes, and they're gone after a day."}
+          {onFeed ? " Open the top car to see why it ranks first." : " Only you can see your changes, and they last a day."}
         </span>
       </p>
       <Link href="/request-access">
