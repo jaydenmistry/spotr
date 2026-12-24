@@ -2,7 +2,7 @@
 
 **Acquisition intelligence for used-car buying desks.** Spotr pulls vehicle listings from a licensed data feed, ranks them against what a dealership actually wants to buy, and tracks each deal from first look to the lot.
 
-[spotrcars.com](https://spotrcars.com) · [![CI](https://github.com/jaydenmistry/spotr/actions/workflows/ci.yml/badge.svg)](https://github.com/jaydenmistry/spotr/actions/workflows/ci.yml)
+**[Try the live demo](https://spotrcars.com/demo)** (no account needed) · [spotrcars.com](https://spotrcars.com) · [![CI](https://github.com/jaydenmistry/spotr/actions/workflows/ci.yml/badge.svg)](https://github.com/jaydenmistry/spotr/actions/workflows/ci.yml)
 
 ![The landing page: a scan finds the car that fits the buy box, then five sample cars re-rank as the target gross changes](docs/screenshots/landing.webp)
 
@@ -11,6 +11,7 @@
 A used-car manager spends a lot of their day scrolling listings and doing the same math in their head over and over. Spotr does that first pass for them.
 
 - **Opportunity Feed.** Every listing gets a 0 to 100 score against the dealership's buy box (target years, mileage, radius, gross profit). The score breaks down into the factors behind it, so the buyer can see exactly why a car ranked where it did.
+- **Similar cars.** Spotr prices a car against ones like it, and the dossier shows them on a chart, so the buyer can check the estimate themselves.
 - **Dossier.** One sheet per vehicle with the asking price, Spotr's estimated retail range, a recommended max offer, risk flags, follow-ups, and a full activity history.
 - **Pipeline.** A kanban board and a "needs attention" list for deals in progress, with overdue follow-ups pulled to the top.
 - **Inventory.** A searchable, filterable grid of everything that's been pulled in.
@@ -22,7 +23,7 @@ A used-car manager spends a lot of their day scrolling listings and doing the sa
 | --- | --- |
 | ![Opportunity Feed in dark mode](docs/screenshots/feed-dark.webp) | ![Opportunity Feed in light mode](docs/screenshots/feed-light.webp) |
 
-Screenshots use the sample data the end-to-end tests seed, not real listings.
+These are from the demo, so the cars and prices are made up.
 
 ## Tech stack
 
@@ -43,11 +44,27 @@ These are the calls I spent the most time on, and why I made them.
 
 The most important rule in the app is that an estimate never looks like a price. A listing's asking price comes from the provider, while the retail range, max offer and score are Spotr's own heuristic. If those two ever get mixed up, a buyer could overpay for a car based on a number nobody actually quoted them.
 
-So every value in the scoring code carries its source with it (`provider`, `heuristic`, `setting`, `assumption`, or `unavailable`), and the UI reads that label from the data instead of hardcoding it. You can see it in the screenshot above, under each number there's either "Listing price" or "Spotr estimate." I also renamed the old "AI scoring" copy, since the scoring is a deterministic heuristic and calling it AI would've been misleading.
+So every value in the scoring code carries its source with it (`provider`, `comparables`, `heuristic`, `setting`, `assumption`, or `unavailable`), and the UI reads that label from the data instead of hardcoding it. You can see it in the screenshot above, under each number there's either "Listing price" or "Spotr estimate." I also renamed the old "AI scoring" copy, since the scoring is a deterministic heuristic and calling it AI would've been misleading.
 
 ### A score you can open up
 
 A single number is easy to ignore if you don't trust it. The Spotr score is built from five bands (buy box fit, margin, price advantage, confidence, and freshness), and clicking the score shows how many points each one contributed. Low-confidence results are labeled as low confidence instead of being hidden, because a buyer can still use a rough number as long as they know it's rough.
+
+### Pricing a car against similar cars
+
+The first version of the value estimate was just the asking price times a constant. The problem is that it always agrees with the seller, so a car listed $20,000 under the market looked the same as one listed at a fair price. Now Spotr takes a group of similar cars and works out how much a mile and a model year are worth for that model. Then it moves each of them to this car's year and mileage and takes the middle.
+
+It uses medians instead of averages, since used-car listings always have a few salvage titles and typos in them, and one Accord listed for $310,000 shouldn't change what a normal one is worth. If there are fewer than six similar cars it doesn't guess. It goes back to the old estimate and labels it that way.
+
+I also wanted to measure it instead of just trusting it. So the tests build a simulated market of 1,000 cars where the real value of every car is known, and check how close the estimate gets. The typical error is under 3%, and it finds 93 of the 100 bargains hidden in there with 14 false alarms. The old version finds none of them. It's a simulated market, so that shows the method can handle messy listings, not how accurate it'd be on real prices. You can run it with `npx vitest run src/lib/valuation.test.ts --reporter=verbose`.
+
+### Workspaces that can't see each other
+
+Every dealership's cars, notes, offers and buy box live in their own workspace. The usual way to do that is to add a filter to every query, but then one forgotten filter shows someone else's data. So the API routes never get the normal database client. They get one that's already limited to the signed-in user's workspace ([`workspaceDb.ts`](src/lib/db/workspaceDb.ts)), and it adds the filter by itself.
+
+The tests put two dealerships in one real SQLite database and try every endpoint from the wrong side. There's also a test that fails if a route ever reaches for the unlimited client.
+
+The live demo runs on the same thing. Each visitor gets a workspace of their own filled with made-up cars, so they can change anything without affecting anyone else, and it deletes itself a day later.
 
 ### The landing page runs the real code
 
@@ -70,7 +87,7 @@ Buyers move through dozens of listings in a row, so the feed is fully keyboard d
 
 ### Only compliant data sources
 
-Listings come from Marketcheck's licensed API. Spotr doesn't scrape marketplaces, automate logins, or try to get around any site's terms, even where that would be easier. Each pull fans out into many metered requests, so pulls are rate-limited (10 per 10 minutes) and capped at 1,500 listings, and results are deduplicated by VIN. If a car is already in Spotr, pulling it again updates its price and mileage instead of adding it twice.
+Listings come from Marketcheck's licensed API. Spotr doesn't scrape marketplaces, automate logins, or try to get around any site's terms, even where that would be easier. Each pull fans out into many metered requests, so pulls are rate-limited (10 per 10 minutes) and capped at 1,500 listings, and results are deduplicated by VIN. If a car is already in Spotr, pulling it again updates its price and mileage instead of adding it twice. Similar-car lookups for a real listing only happen when someone asks for one, and the results aren't saved. The public demo only uses made-up cars, so visitors never see provider data.
 
 ### Simple infrastructure on purpose
 
@@ -105,7 +122,7 @@ npm run test:inventory    # inventory page suite
 npm run build && npm run test:e2e:docker   # Playwright end-to-end and visual regression
 ```
 
-There are over 370 unit and component tests covering scoring, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, requesting access, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and the high 70s on the simulated slow phone, both measured on a machine without a GPU.
+There are over 410 unit and component tests covering scoring, valuation, workspace isolation, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and the high 70s on the simulated slow phone, both measured on a machine without a GPU.
 
 ## Running locally
 
@@ -150,9 +167,10 @@ On startup the container applies the database schema, seeds the admin user and s
 src/
   app/             pages and API routes (App Router)
     dashboard/     feed, pipeline, inventory, buy box, access requests
-    api/           leads, feed actions, follow-ups, Marketcheck pull, auth
+    demo/          starts a visitor's private demo
+    api/           leads, feed actions, follow-ups, Marketcheck pull, similar cars, auth
   components/      dashboard, command palette, marketing and shared UI
-  lib/             scoring, buy box, follow-ups, auth, CSP, motion (mostly pure and unit tested)
+  lib/             scoring, valuation, workspaces, buy box, follow-ups, auth, CSP, motion (mostly pure and unit tested)
   proxy.ts         auth guard and per-request CSP
 prisma/            schema, admin seed, password policy
 public/photos/     car photos (credits in src/lib/photos.ts)
@@ -161,7 +179,7 @@ tests/e2e/         Playwright flows and visual baselines
 
 ## What's next
 
-Spotr is a working single-tenant app right now. The scoring is a transparent heuristic rather than a trained model, and the seller messaging and vehicle history tabs are placeholders until they have real backends. The next big steps are multi-tenancy with per-team roles and replacing the heuristic estimates with real sold-price data once there's an approved source for it.
+The scoring is a transparent formula rather than a trained model, and the seller messaging and vehicle history tabs are placeholders until they have real backends. Accounts are also still created by hand. So the next big steps are invites and roles inside each workspace, and a licensed source with enough sold cars to price the whole feed instead of one car at a time.
 
 ## Contributors
 
