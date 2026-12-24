@@ -278,7 +278,7 @@ export default function OpportunityCard({
           </PriceCell>
           <PriceCell
             label="Est. retail range"
-            caption={assessment.estimatedRange ? SOURCE_LABELS[assessment.estimatedRange.source] : "Spotr estimate"}
+            caption={lead.market ? `${lead.market.count} ${lead.market.source}` : assessment.estimatedRange ? SOURCE_LABELS[assessment.estimatedRange.source] : "Spotr estimate"}
             title={assessment.estimatedRange?.note}
           >
             {assessment.estimatedRange ? (
@@ -361,7 +361,7 @@ export default function OpportunityCard({
           {isAssigned && (
             <span style={{ ...chipStyle, color: "var(--blue)", background: "rgba(var(--blue-rgb), 0.12)" }}>
               <UserCheck style={{ width: 12, height: 12 }} />
-              {lead.assignedTo}
+              {lead.assignedTo === viewer?.email ? "You" : lead.assignedTo}
             </span>
           )}
         </div>

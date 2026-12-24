@@ -2,6 +2,7 @@
 
 import { Clock, ExternalLink, Eye, Gauge, MapPin, MoveRight, TrendingDown, TrendingUp } from "lucide-react";
 import Image from "next/image";
+import AskingPosition from "./AskingPosition";
 import ValueTrendGraph from "./ValueTrendGraph";
 import {
   formatCurrency,
@@ -40,7 +41,8 @@ export default function LeadCard({
 }) {
   const analytics = getVehicleAnalytics(lead);
   const outlook = OUTLOOK[analytics.movement];
-  const spread = roundEstimate(analytics.fairValueSpread);
+  const value = roundEstimate(analytics.estimatedMarketValue);
+  const spread = lead.price ? value - lead.price : 0;
   const photoUrl = safePhotoUrl(lead.photo_url);
   // Overdue is the only follow-up state loud enough for a card badge; the
   // shared helper already exempts passed/terminal leads.
@@ -297,7 +299,7 @@ export default function LeadCard({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span style={{ fontSize: 11, color: "var(--label-secondary)" }}>Spotr est. value</span>
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--label)" }}>
-                {formatCurrency(roundEstimate(analytics.estimatedMarketValue))}
+                {formatCurrency(value)}
               </span>
             </div>
             <p
@@ -308,44 +310,50 @@ export default function LeadCard({
                 color: spread > 0 ? "var(--green)" : "var(--label-secondary)",
               }}
             >
-              {formatSignedCurrency(spread)} vs asking · {lead.market ? `${lead.market.count} similar cars` : "heuristic"}
+              {formatSignedCurrency(spread)} vs asking · {lead.market ? "similar cars" : "heuristic"}
             </p>
           </div>
 
-          {/* Trend */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: 6,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, color: "var(--label)" }}>
-              <outlook.icon style={{ width: 13, height: 13, color: outlook.color }} aria-hidden="true" />
-              {outlook.label} · 12 months
-            </div>
-            <span style={{ fontSize: 11, fontWeight: 600, color: outlook.color }}>
-              {formatSignedCurrency(roundEstimate(analytics.projectedChangeDollars))}
-            </span>
-          </div>
+          {lead.market && lead.price ? (
+            <AskingPosition asking={lead.price} market={lead.market} />
+          ) : (
+            <>
+              {/* Trend */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: 6,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, color: "var(--label)" }}>
+                  <outlook.icon style={{ width: 13, height: 13, color: outlook.color }} aria-hidden="true" />
+                  {outlook.label} · 12 months
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 600, color: outlook.color }}>
+                  {formatSignedCurrency(roundEstimate(analytics.projectedChangeDollars))}
+                </span>
+              </div>
 
-          <ValueTrendGraph changePercent={analytics.projectedChangePercent} />
+              <ValueTrendGraph changePercent={analytics.projectedChangePercent} />
 
-          <div
-            style={{
-              marginTop: 6,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              fontSize: 11,
-              color: "var(--label-secondary)",
-            }}
-          >
-            {/* Heuristic label, not a comp count — getVehicleAnalytics has no real comps. */}
-            <span>Projection is a heuristic, not market data</span>
-            <span>{formatSignedPercent(analytics.projectedChangePercent)}</span>
-          </div>
+              <div
+                style={{
+                  marginTop: 6,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  fontSize: 11,
+                  color: "var(--label-secondary)",
+                }}
+              >
+                {/* Heuristic label, not a comp count — getVehicleAnalytics has no real comps. */}
+                <span>Projection is a heuristic, not market data</span>
+                <span>{formatSignedPercent(analytics.projectedChangePercent)}</span>
+              </div>
+            </>
+          )}
 
           {isSafeHttpUrl(lead.vdp_url) && (
             <a
