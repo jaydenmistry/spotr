@@ -12,7 +12,7 @@ export function ClosingCta() {
         </div>
         <div className="closing-copy">
           <h2 className="lp-h2">Your next great buy may already be listed.</h2>
-          <p>Look around the full app with sample cars, or tell us about your buying desk and we&apos;ll set up your team.</p>
+          <p>Look around with sample cars, or tell us about your buying desk and we&apos;ll set up a workspace for your team.</p>
           <div className="closing-actions">
             <Link href="/demo" prefetch={false} className="btn btn-lg btn-primary pressable">
               Try the demo <ArrowRight size={17} aria-hidden="true" />

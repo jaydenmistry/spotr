@@ -1,8 +1,8 @@
 // The marketing page's sample cars: five from the demo. They're made up, but
 // every score, estimate and max offer comes from getOpportunityAssessment(), so
 // the page can't disagree with the app.
-import { DEFAULT_BUY_BOX, type BuyBoxConfig } from "./buyBox";
-import { DEMO_CARS, demoListing, demoValuation, demoVin } from "./demoCars";
+import type { BuyBoxConfig } from "./buyBox";
+import { DEMO_BUY_BOX, DEMO_CARS, demoListing, demoValuation, demoVin } from "./demoCars";
 import { getOpportunityAssessment, type OpportunityAssessment } from "./opportunity";
 import type { Photo } from "./photos";
 import type { LeadRecord } from "./vehicleAnalytics";
@@ -37,25 +37,8 @@ export const SAMPLE_LISTINGS: SampleListing[] = DEMO_CARS.filter(({ key }) => ke
   },
 }));
 
-export const SAMPLE_BUY_BOX: BuyBoxConfig = {
-  ...DEFAULT_BUY_BOX,
-  yearMin: 2012,
-  yearMax: 2023,
-  maxMileage: 50000,
-  acquisitionMin: 20000,
-  acquisitionMax: 250000,
-  targetMinGross: 5000,
-  makeRules: [
-    { make: "Porsche", priority: "Core" },
-    { make: "Ferrari", priority: "Opportunistic" },
-    { make: "Toyota", priority: "Core" },
-    { make: "McLaren", priority: "Opportunistic" },
-    { make: "Chevrolet", priority: "Opportunistic" },
-  ],
-};
-
 /** Scores and orders the samples the way the Opportunity Feed does: score, then newest. */
-export function rankSamples(buyBox: BuyBoxConfig = SAMPLE_BUY_BOX): RankedSample[] {
+export function rankSamples(buyBox: BuyBoxConfig = DEMO_BUY_BOX): RankedSample[] {
   return SAMPLE_LISTINGS.map((listing) => ({
     ...listing,
     assessment: getOpportunityAssessment(listing.lead, buyBox, SAMPLE_NOW),

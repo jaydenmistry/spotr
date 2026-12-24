@@ -3,11 +3,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isFixtureLead } from "./opportunity";
 import { CAR_PHOTOS, PHOTO_CREDITS, photoSrcSet } from "./photos";
-import { rankSamples, SAMPLE_BUY_BOX, SAMPLE_LISTINGS } from "./sampleListings";
+import { DEMO_BUY_BOX } from "./demoCars";
+import { rankSamples, SAMPLE_LISTINGS } from "./sampleListings";
 
 const recommendations = (targetMinGross: number) =>
   Object.fromEntries(
-    rankSamples({ ...SAMPLE_BUY_BOX, targetMinGross }).map(({ lead, assessment }) => [lead.make, assessment.recommendation])
+    rankSamples({ ...DEMO_BUY_BOX, targetMinGross }).map(({ lead, assessment }) => [lead.make, assessment.recommendation])
   );
 
 describe("sample listings", () => {
@@ -27,13 +28,13 @@ describe("sample listings", () => {
 
   it("change recommendation when the gross target moves", () => {
     expect(recommendations(2000).McLaren).toBe("BUY");
-    expect(recommendations(5000).McLaren).toBe("INVESTIGATE");
-    expect(recommendations(15000).Porsche).toBe("INVESTIGATE");
+    expect(recommendations(4000).McLaren).toBe("INVESTIGATE");
+    expect(recommendations(12000).Ferrari).toBe("INVESTIGATE");
   });
 
   it("turn into a pass when their make is marked Avoid", () => {
     const makeRules = [{ make: "Ferrari", priority: "Avoid" as const }];
-    const ferrari = rankSamples({ ...SAMPLE_BUY_BOX, makeRules }).find(({ lead }) => lead.make === "Ferrari");
+    const ferrari = rankSamples({ ...DEMO_BUY_BOX, makeRules }).find(({ lead }) => lead.make === "Ferrari");
     expect(ferrari?.assessment.buyBoxMatch.excluded).toBe(true);
     expect(ferrari?.assessment.recommendation).toBe("PASS");
   });

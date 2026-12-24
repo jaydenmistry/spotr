@@ -64,7 +64,7 @@ export function Features() {
               <StickyNote size={14} /> Note added
             </li>
             <li data-tone="green">
-              <Check size={14} /> Recorded offer of $112,000
+              <Check size={14} /> Recorded offer of $204,000
             </li>
           </ul>
           <h3 className="t-title3">A record of every decision</h3>

@@ -19,7 +19,7 @@ const FAQS = [
   },
   {
     q: "Can I try it before talking to anyone?",
-    a: "Yes. The demo opens the full app in a private workspace with sample cars, no account needed. Nobody else can see what you change, and it's deleted after a day.",
+    a: "Yes. The demo opens the app in a private workspace with made-up cars, no account needed. Nobody else can see what you change, and it's deleted after a day. One difference: in the demo, similar cars are already filled in for every car. With real listings, you look them up one car at a time.",
   },
   {
     q: "How do I get access?",

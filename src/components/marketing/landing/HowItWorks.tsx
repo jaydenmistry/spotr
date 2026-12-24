@@ -2,7 +2,8 @@ import { CarPhoto } from "@/components/marketing/CarPhoto";
 import { ScoreRing } from "@/components/ui/ScoreRing";
 import type { BuyBoxPriority } from "@/lib/buyBox";
 import { SOURCE_LABELS, type SourcedValue } from "@/lib/opportunity";
-import { rankSamples, SAMPLE_BUY_BOX, type RankedSample } from "@/lib/sampleListings";
+import { DEMO_BUY_BOX } from "@/lib/demoCars";
+import { rankSamples, type RankedSample } from "@/lib/sampleListings";
 import { STAGE_COLORS, tone } from "@/lib/ui/colors";
 import { formatCurrency, formatMiles } from "@/lib/vehicleAnalytics";
 import "./story.css";
@@ -75,7 +76,7 @@ function CardHeader({ title }: { title: string }) {
 const PRIORITY_COLORS: Record<BuyBoxPriority, string> = { Core: "var(--green)", Opportunistic: "var(--blue)", Avoid: "var(--red)" };
 
 function BuyBoxCard() {
-  const box = SAMPLE_BUY_BOX;
+  const box = DEMO_BUY_BOX;
   const rows = [
     ["Years", `${box.yearMin} – ${box.yearMax}`],
     ["Max mileage", formatMiles(box.maxMileage)],

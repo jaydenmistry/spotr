@@ -18,7 +18,7 @@ describe("FeedPreview", () => {
 
   it("starts on the highest-scoring car", () => {
     expect(rows()).toHaveLength(5);
-    expect(rows()[0].textContent).toContain("Ferrari 458 Italia");
+    expect(rows()[0].textContent).toContain("Porsche 911");
     expect(rows()[0].getAttribute("aria-current")).toBe("true");
   });
 
@@ -26,15 +26,15 @@ describe("FeedPreview", () => {
     expect(row(/McLaren 720S/).textContent).toContain("INVESTIGATE");
     moveSlider("Target gross", 2000);
     expect(row(/McLaren 720S/).textContent).toContain("BUY");
-    moveSlider("Target gross", 15000);
-    expect(row(/Porsche 911/).textContent).toContain("INVESTIGATE");
+    moveSlider("Target gross", 12000);
+    expect(row(/2013 Ferrari/).textContent).toContain("INVESTIGATE");
   });
 
   it("turns a make's cars into a pass once it's set to Avoid", () => {
     fireEvent.click(row(/^Ferrari: Opportunistic/));
     expect(row(/^Ferrari: Avoid/)).toBeTruthy();
     expect(row(/2013 Ferrari/).textContent).toContain("PASS");
-    expect(rows()[0].textContent).not.toContain("Ferrari");
+    expect(rows()[1].textContent).not.toContain("Ferrari");
   });
 
   it("keeps showing the car the visitor picked while the ranking changes", () => {
@@ -67,6 +67,6 @@ describe("FeedPreview", () => {
   });
 
   it("reads each score out as a score", () => {
-    expect(row(/2013 Ferrari/).textContent).toContain("Score 85");
+    expect(row(/2013 Ferrari/).textContent).toContain("Score 86");
   });
 });

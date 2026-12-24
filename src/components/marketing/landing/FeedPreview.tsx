@@ -8,14 +8,17 @@ import { ScoreRing } from "@/components/ui/ScoreRing";
 import { useFlip } from "@/components/ui/useFlip";
 import type { BuyBoxPriority } from "@/lib/buyBox";
 import type { Recommendation } from "@/lib/opportunity";
-import { rankSamples, SAMPLE_BUY_BOX, type RankedSample } from "@/lib/sampleListings";
+import { DEMO_BUY_BOX } from "@/lib/demoCars";
+import { rankSamples, type RankedSample } from "@/lib/sampleListings";
 import { RECOMMENDATION_COLORS, tone } from "@/lib/ui/colors";
 import { formatCurrency, formatMiles } from "@/lib/vehicleAnalytics";
 import "./preview.css";
 
-const START_GROSS = SAMPLE_BUY_BOX.targetMinGross;
-const START_MILES = SAMPLE_BUY_BOX.maxMileage ?? 50000;
-const START_PRIORITIES = Object.fromEntries(SAMPLE_BUY_BOX.makeRules.map((rule) => [rule.make, rule.priority]));
+const START_GROSS = DEMO_BUY_BOX.targetMinGross;
+const START_MILES = DEMO_BUY_BOX.maxMileage ?? 50000;
+/** The demo's buy box covers more makes than the five cars shown here. */
+const SHOWN_MAKES = new Set(rankSamples().map(({ lead }) => lead.make));
+const START_PRIORITIES = Object.fromEntries(DEMO_BUY_BOX.makeRules.filter(({ make }) => SHOWN_MAKES.has(make)).map((rule) => [rule.make, rule.priority]));
 
 /** The floating nav plus a little air. */
 const NAV_HEIGHT = 84;
@@ -38,7 +41,7 @@ export function FeedPreview() {
   const ranked = useMemo(
     () =>
       rankSamples({
-        ...SAMPLE_BUY_BOX,
+        ...DEMO_BUY_BOX,
         targetMinGross: targetGross,
         maxMileage,
         makeRules: Object.entries(priorities).map(([make, priority]) => ({ make, priority })),
@@ -233,7 +236,10 @@ function Breakdown({ item: { lead, assessment } }: { item: RankedSample }) {
           </dd>
         </div>
       </dl>
-      <p className="breakdown-reason">{assessment.recommendationReason}</p>
+      <p className="breakdown-reason">
+        {assessment.recommendationReason}
+        {lead.market && <span> Range from {lead.market.count} {lead.market.source}.</span>}
+      </p>
       <ul className="breakdown-bands">
         {assessment.bands.map((band) => (
           <li key={band.key}>
