@@ -130,6 +130,9 @@ model Message {
   leadId    String
   lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
+
+  // Chat history reads, and the cascade when a lead is deleted.
+  @@index([leadId, createdAt])
 }
 
 // Buyer-action audit trail for a lead. Rows are written only inside the same
