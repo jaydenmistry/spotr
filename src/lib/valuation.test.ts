@@ -17,8 +17,7 @@ describe("valueFromComparables", () => {
     expect(result.count).toBe(12);
   });
 
-  it("doesn't care what the car itself is asking", () => {
-    // The old estimate was the asking price times a constant, so it always agreed with the seller.
+  it("doesn't depend on the order the cars come in", () => {
     expect(estimate({ year: 2021, miles: 32000 }, TIDY)).toEqual(estimate({ year: 2021, miles: 32000 }, [...TIDY].reverse()));
   });
 
@@ -37,8 +36,27 @@ describe("valueFromComparables", () => {
   });
 
   it("never says that more miles are worth more", () => {
-    const odd = [10000, 20000, 30000, 40000, 50000, 60000].map((miles) => ({ year: 2021, miles, price: 20000 + miles / 10 }));
+    const odd = [10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000].map((miles) => ({ year: 2021, miles, price: 20000 + miles / 10 }));
     expect(estimate({ year: 2021, miles: 90000 }, odd)!.mid).toBeLessThanOrEqual(estimate({ year: 2021, miles: 10000 }, odd)!.mid);
+  });
+
+  it("doesn't stretch a trend to a car far outside it", () => {
+    expect(estimate({ year: 2023, miles: 32000 }, TIDY)).not.toBeNull();
+    expect(estimate({ year: 2024, miles: 32000 }, TIDY)).toBeNull();
+    expect(estimate({ year: 2021, miles: 70000 }, TIDY)).not.toBeNull();
+    expect(estimate({ year: 2021, miles: 120000 }, TIDY)).toBeNull();
+    expect(estimate({ year: 2021, miles: 1000 }, TIDY)).toBeNull();
+  });
+
+  it("can't tell what a year is worth from a single model year", () => {
+    const oneYear = Array.from({ length: 10 }, (_, index) => tidy(2021, 10000 + index * 5000));
+    expect(estimate({ year: 2021, miles: 30000 }, oneYear)!.mid / tidy(2021, 30000).price).toBeCloseTo(1, 2);
+    expect(estimate({ year: 2022, miles: 30000 }, oneYear)).toBeNull();
+  });
+
+  it("copes with cars that are all alike", () => {
+    const same = Array.from({ length: 9 }, () => tidy(2021, 30000));
+    expect(estimate({ year: 2021, miles: 30000 }, same)).toMatchObject({ low: Math.round(same[0].price), high: Math.round(same[0].price), count: 9 });
   });
 
   it("declines to guess from too few cars, or without a year and mileage", () => {
@@ -76,7 +94,7 @@ function score(flags: { flagged: boolean; bargain: boolean }[]) {
 describe("accuracy on a simulated market of 1,000 cars", () => {
   const market = simulateMarket(1000, 15).map((car) => ({ ...car, value: estimate(car, car.comparables) }));
 
-  it("is usually within 4% of what a car is really worth", () => {
+  it("is usually within 4% of the true worth there", () => {
     const errors = market.map(({ value, worth }) => (value ? Math.abs(value.mid / worth - 1) : 1)).sort((a, b) => a - b);
     console.info(`Typical error ${(errors[500] * 100).toFixed(1)}%, nine in ten within ${(errors[900] * 100).toFixed(1)}%`);
     expect(errors[500]).toBeLessThan(0.04);
@@ -92,6 +110,7 @@ describe("accuracy on a simulated market of 1,000 cars", () => {
       }))
     );
     console.info(`Similar cars: ${now.found} of ${now.bargains} bargains, ${now.falseAlarms} false alarms. Old rule: ${before.found} of ${before.bargains}, ${before.falseAlarms} false alarms`);
+    // It never had a chance: its estimate always stays within 10% of the asking price.
     expect(before.found).toBe(0);
     expect(now.found / now.bargains).toBeGreaterThan(0.8);
     expect(now.falseAlarms).toBeLessThan(40);

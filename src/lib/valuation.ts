@@ -20,8 +20,8 @@ export interface MarketEstimate {
   source: string;
 }
 
-/** Fewer similar cars than this says more about them than about the market. */
-export const MIN_COMPARABLES = 6;
+/** Fewer similar cars than this says more about them than about the market (the accuracy tests start here too). */
+export const MIN_COMPARABLES = 8;
 
 // One mile or one model year changes a price by a percentage, not a fixed
 // amount, so everything below works on logarithms. These bounds only stop a
@@ -68,13 +68,27 @@ export interface Valuation {
   used: Comparable[];
 }
 
+/** A trend learned from these cars says little about one far outside them. */
+function sitsAmong(car: { year: number; miles: number }, similar: Comparable[]): boolean {
+  const years = similar.map((comp) => comp.year);
+  const miles = similar.map((comp) => comp.miles);
+  const oneYear = new Set(years).size === 1;
+  return (
+    // With a single model year there's no way to tell what another year is worth.
+    (oneYear ? car.year === years[0] : car.year >= Math.min(...years) - 1 && car.year <= Math.max(...years) + 1) &&
+    car.miles >= Math.min(...miles) * 0.5 &&
+    car.miles <= Math.max(...miles) * 1.3
+  );
+}
+
 /**
  * Prices a car against similar ones:
  * 1. learn from those cars what a mile and a model year are worth,
  * 2. move each one to this car's year and mileage,
  * 3. leave out the ones that still don't make sense,
  * 4. take the middle.
- * Null when there aren't enough similar cars, or this car's year or mileage is unknown.
+ * Null when there aren't enough similar cars, this one is too different from
+ * them, or its year or mileage is unknown (which older rows store as 0).
  */
 export function valueFromComparables(
   car: { year: number | null; miles: number | null },
@@ -83,7 +97,7 @@ export function valueFromComparables(
 ): Valuation | null {
   const { year, miles } = car;
   const similar = comparables.filter((comp) => comp.price > 0 && comp.miles >= 0 && comp.year > 0);
-  if (!year || !miles || similar.length < MIN_COMPARABLES) return null;
+  if (!year || !miles || similar.length < MIN_COMPARABLES || !sitsAmong({ year, miles }, similar)) return null;
 
   // Older cars also have more miles, so the two effects are untangled by
   // measuring each one with the other taken out, a few times over.

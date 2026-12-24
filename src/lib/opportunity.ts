@@ -373,7 +373,7 @@ export function getOpportunityAssessment(
   if (spreadPercent !== null && spreadPercent <= -0.04) {
     riskFactors.push({
       label: "Priced above estimate",
-      detail: `Asking exceeds the heuristic estimate midpoint by ${Math.abs(Math.round(spreadPercent * 100))}%.`,
+      detail: `Asking exceeds ${market ? "what similar cars list for" : "the heuristic estimate midpoint"} by ${Math.abs(Math.round(spreadPercent * 100))}%.`,
       points: spreadPercent <= -0.08 ? 8 : 4,
     });
   }
@@ -402,10 +402,12 @@ export function getOpportunityAssessment(
       points: 4,
     });
   }
-  if (asking && buyBox.acquisitionMax !== null && asking > buyBox.acquisitionMax) {
+  // Over budget is a risk here, and never a BUY below, however good the car.
+  const overMaximum = asking !== null && buyBox.acquisitionMax !== null && asking > buyBox.acquisitionMax;
+  if (overMaximum) {
     riskFactors.push({
       label: "Above acquisition ceiling",
-      detail: `Asking ${usd(asking)} exceeds the configured ${usd(buyBox.acquisitionMax)} maximum.`,
+      detail: `Asking ${usd(asking)} exceeds the configured ${usd(buyBox.acquisitionMax!)} maximum.`,
       points: 3,
     });
   }
@@ -438,7 +440,7 @@ export function getOpportunityAssessment(
   };
   const conservativeRetail: SourcedValue = estimatedRange
     ? { value: estimatedRange.low, source: estimatedRange.source, note: `Low end of the estimate. ${estimateNote}` }
-    : { value: null, source: "unavailable", note: "No estimate — the heuristic needs an asking price to anchor on." };
+    : { value: null, source: "unavailable", note: "No estimate without an asking price to compare." };
   const uncertaintyBuffer: SourcedValue = estimatedRange
     ? {
         value: roundEstimate(estimatedRange.mid * 0.05 * ((100 - confidencePercent) / 100)),
@@ -520,8 +522,6 @@ export function getOpportunityAssessment(
 
   /* ── Recommendation ──────────────────────────────────────── */
 
-  // Over budget is never a BUY, however good the car.
-  const overMaximum = asking !== null && buyBox.acquisitionMax !== null && asking > buyBox.acquisitionMax;
   let recommendation: Recommendation;
   let recommendationReason: string;
   // Lead with a reason to want the car, not with how complete its data is.
@@ -551,7 +551,7 @@ export function getOpportunityAssessment(
       confidenceTier === "Low"
         ? `Scores ${finalOpportunityScore} but confidence is Low (${completeness.missing.length} fields missing) — verify the listing before offering.`
         : overMaximum
-        ? `Scores ${finalOpportunityScore}, but the ${usd(asking!)} asking price is over your ${usd(buyBox.acquisitionMax!)} maximum. Only worth it if you can negotiate well below that.`
+        ? `Scores ${finalOpportunityScore}, but the ${usd(asking)} asking price is over your ${usd(buyBox.acquisitionMax!)} maximum. Only worth it if you can negotiate well below that.`
         : maxOffer.status === "below-acquisition-range"
         ? `Scores ${finalOpportunityScore}, but the computed offer ceiling sits below your configured acquisition range.`
         : `Scores ${finalOpportunityScore}${topRisk ? `; main drag: ${topRisk.label.toLowerCase()}` : ""} — worth a closer look before committing.`;
