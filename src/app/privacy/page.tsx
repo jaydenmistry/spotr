@@ -37,8 +37,8 @@ export default function PrivacyPage() {
           <strong>Practice chat.</strong> Messages you type in the practice chat, and the simulated replies.
         </li>
         <li>
-          <strong>The demo.</strong> Trying it creates a temporary workspace of sample cars. We don&apos;t ask who you are, and the
-          workspace and everything you did in it are deleted about a day later.
+          <strong>The demo.</strong> Trying it creates a temporary workspace of sample cars. We don&apos;t ask who you are, so please don&apos;t
+          type anything personal into it. The workspace is deleted about a day later, and drops out of our backups within about four weeks.
         </li>
       </ul>
 
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Our licensed vehicle-data provider</strong> receives the search area you choose (ZIP code and radius)
-          when your team pulls listings.
+          when your team pulls listings, and a car&apos;s year, make, model and ZIP code when you look up similar ones.
         </li>
         <li>
           <strong>Google (Gemini API)</strong> receives your practice-chat messages, the conversation so far, and the

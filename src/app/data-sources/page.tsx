@@ -50,9 +50,10 @@ export default function DataSourcesPage() {
       </p>
 
       <p>
-        When Spotr has similar cars to compare with, the retail estimate is the middle of what they last listed for, adjusted to this
-        car&apos;s year and mileage. Listed prices aren&apos;t sale prices. Without similar cars, the estimate is anchored to the asking price
-        and labeled that way.
+        For one car you choose, Spotr can ask Marketcheck for similar cars that dealers stopped listing in the last 90 days, and
+        show the middle half of their last listed prices, adjusted to this car&apos;s year and mileage. Those are dealers&apos; listed
+        prices, not sale prices, and the results aren&apos;t stored. Until you do, the estimate is based on the asking price itself,
+        and tapping its label says so.
       </p>
 
       <h2>What Spotr doesn&apos;t do</h2>
@@ -66,8 +67,9 @@ export default function DataSourcesPage() {
 
       <h2>Sample data</h2>
       <p>
-        The demo and the previews on this site use made-up cars, priced against simulated listings. Only the photos are real. Sample
-        cars are never mixed into a dealership&apos;s workspace.
+        The demo and the previews on this site use made-up cars. Their prices were chosen to show how scoring works, and the similar
+        cars they&apos;re compared with are simulated. Only the photos are real. Sample cars are never mixed into a dealership&apos;s
+        workspace.
       </p>
 
       <h2 id="photos">Photos</h2>
