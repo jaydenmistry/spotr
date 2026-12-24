@@ -61,6 +61,13 @@ describe("SimilarCars", () => {
     expect(await screen.findByText(/This listing has no mileage/)).toBeTruthy();
   });
 
+  it("labels more than one mileage along the bottom", async () => {
+    get.mockResolvedValue({ data: { estimate, comparables: [{ year: 2021, miles: 9600, price: 28900 }, { year: 2021, miles: 36500, price: 24100 }], provider: "Sample data" } });
+    render(<SimilarCars lead={{ ...lead, miles: 18400 }} sample />);
+    await screen.findByRole("img");
+    expect(screen.getAllByText(/^\d+K mi$/).map((label) => label.textContent)).toEqual(["10K mi", "20K mi", "30K mi"]);
+  });
+
   it("draws an axis even when every price is the same", async () => {
     get.mockResolvedValue({ data: { estimate: { ...estimate, low: 24900, mid: 24900, high: 24900 }, comparables: [{ year: 2021, miles: 32000, price: 24900 }], provider: "Sample data" } });
     const { container } = render(<SimilarCars lead={lead} sample />);

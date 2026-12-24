@@ -116,13 +116,15 @@ export function SimilarCars({ lead, sample, onEstimate }: { lead: LeadRecord; sa
   );
 }
 
-/** Up to `most` round numbers across a range. */
+/** The most round numbers that fit in a range without going over `most`: always at least two when `most` is three or more. */
 function ticks(min: number, max: number, most: number): number[] {
-  const rough = (max - min) / most;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((size) => size * power).find((size) => size >= rough) ?? 10 * power;
-  const first = Math.ceil(min / step) * step;
-  return Array.from({ length: Math.floor((max - first) / step) + 1 }, (_, index) => first + index * step);
+  const power = 10 ** Math.floor(Math.log10((max - min) / most));
+  const options = [1, 2, 2.5, 5, 10].map((size) => {
+    const step = size * power;
+    const first = Math.ceil(min / step);
+    return Array.from({ length: Math.floor(max / step) - first + 1 }, (_, index) => (first + index) * step);
+  });
+  return options.find((marks) => marks.length <= most)!;
 }
 
 const compactPrice = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
