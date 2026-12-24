@@ -62,10 +62,13 @@ function detailLine(activity: ActivityRecord): string | null {
 export default function ActivityTimeline({
   leadId,
   reloadKey = 0,
+  you,
   onNoteAdded,
 }: {
   leadId: string;
   reloadKey?: number;
+  /** The viewer's email, so their own actions read as theirs. */
+  you?: string | null;
   onNoteAdded?: () => void;
 }) {
   const [activities, setActivities] = useState<ActivityRecord[] | null>(null);
@@ -237,13 +240,13 @@ export default function ActivityTimeline({
                       <Icon style={{ width: 13, height: 13, color: meta.color }} aria-hidden="true" />
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <p style={{ fontSize: 14, color: "var(--label)", fontWeight: 600, paddingTop: 4 }}>{activity.summary}</p>
+                      <p style={{ fontSize: 14, color: "var(--label)", fontWeight: 600, paddingTop: 4 }}>{you ? activity.summary.replace(you, "you") : activity.summary}</p>
                       {extra && (
                         <p style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 2, overflowWrap: "anywhere" }}>{extra}</p>
                       )}
                       <p className="tabular" style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 2 }}>
                         {timeFormatter.format(new Date(activity.createdAt))}
-                        {activity.actor ? ` · ${activity.actor}` : ""}
+                        {activity.actor ? ` · ${activity.actor === you ? "You" : activity.actor}` : ""}
                       </p>
                     </div>
                   </div>

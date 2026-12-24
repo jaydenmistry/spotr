@@ -15,6 +15,9 @@ interface Lookup {
 
 const lookUp = (leadId: string) => axios.get<Lookup>("/api/leads/comparables", { params: { leadId } }).then((response) => response.data);
 
+/** Fewer than this and the middle can still move around a lot. */
+const SMALL_GROUP = 12;
+
 /**
  * This car against similar ones. Sample cars show theirs straight away; for a
  * real car it waits for a click, because each lookup is metered.
@@ -57,7 +60,8 @@ export function SimilarCars({ lead, sample, onEstimate }: { lead: LeadRecord; sa
       <>
         {!sample && (
           <p style={{ fontSize: 13, color: "var(--label-body)", marginBottom: 12 }}>
-            Compare this car with ones like it that left dealers&apos; lots in the last 90 days. Uses one of your monthly Marketcheck lookups, and nothing is saved.
+            Compare this car with ones like it that dealers stopped listing in the last 90 days. Each lookup is a metered Marketcheck call, so it only runs when
+            you ask, and nothing is saved.
           </p>
         )}
         {error && (
@@ -96,15 +100,17 @@ export function SimilarCars({ lead, sample, onEstimate }: { lead: LeadRecord; sa
   return (
     <>
       <p ref={resultRef} tabIndex={-1} style={{ fontSize: 13, lineHeight: 1.5, color: "var(--label-body)", outline: "none" }}>
-        {estimate.count} {estimate.source}, moved to this car&apos;s year and mileage, list for{" "}
+        The middle half of {estimate.count} {estimate.source}, adjusted to this car&apos;s year and mileage, runs from{" "}
         <strong className="tabular" style={{ color: "var(--label)" }}>
           {formatCurrency(roundEstimate(estimate.low))} to {formatCurrency(roundEstimate(estimate.high))}
         </strong>
-        .
+        .{estimate.count < SMALL_GROUP && " That's a small group, so treat it as a rough guide."}
       </p>
       <PriceByMileage car={{ year: lead.year ?? null, miles: lead.miles, price: lead.price }} estimate={estimate} comparables={comparables} />
       <p style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 10 }}>
-        {provider === "Sample data" ? "Simulated listings, not real cars." : `Last listed prices from ${provider}, not sale prices.`}
+        {provider === "Sample data"
+          ? "Simulated listings, not real cars. With real ones, you look these up one car at a time."
+          : `Last listed prices from ${provider}, not sale prices.`}
       </p>
     </>
   );

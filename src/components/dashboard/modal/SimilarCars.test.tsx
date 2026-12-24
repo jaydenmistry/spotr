@@ -33,8 +33,8 @@ describe("SimilarCars", () => {
   it("shows a sample car's straight away, and never calls them real", async () => {
     get.mockResolvedValue({ data: { estimate, comparables, provider: "Sample data" } });
     render(<SimilarCars lead={lead} sample />);
-    expect(await screen.findByText("Simulated listings, not real cars.")).toBeTruthy();
-    expect(screen.queryByText(/monthly/)).toBeNull();
+    expect(await screen.findByText(/^Simulated listings, not real cars\./)).toBeTruthy();
+    expect(screen.queryByText(/metered/)).toBeNull();
   });
 
   it("lists everything on the chart in a table, this car included", async () => {
@@ -48,7 +48,7 @@ describe("SimilarCars", () => {
     get.mockRejectedValueOnce({ response: { data: { error: "Too many lookups. Try again in a few minutes." } } });
     render(<SimilarCars lead={lead} sample />);
     expect((await screen.findByRole("alert")).textContent).toBe("Too many lookups. Try again in a few minutes.");
-    expect(screen.queryByText(/monthly/)).toBeNull();
+    expect(screen.queryByText(/metered/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("img", { name: /This car asks \$24,900/ })).toBeTruthy();
   });

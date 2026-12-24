@@ -266,7 +266,7 @@ export default function LeadModal({
       cancelled = true;
     };
   }, [lead.id, activityReload]);
-  const [assessment, setAssessment] = useState<OpportunityAssessment | null>(assessmentProp ?? null);
+  const [savedAssessment, setAssessment] = useState<OpportunityAssessment | null>(assessmentProp ?? null);
   const [buyBoxNote, setBuyBoxNote] = useState<string | null>(
     assessmentProp && buyBoxPersisted === false
       ? "No saved buy box — assessed against default settings."
@@ -307,11 +307,19 @@ export default function LeadModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead.id, assessmentProp]);
 
-  // A lookup replaces the asking-price heuristic, here only: results aren't kept.
+  // Looking up similar cars re-scores this car here and nowhere else. The
+  // results can't be kept, so the feed and board stay on the asking-price estimate.
+  const [lookup, setLookup] = useState<{ leadId: string; market: MarketEstimate; config: BuyBoxConfig } | null>(null);
+  const rescored = lookup?.leadId === lead.id ? lookup : null;
+  const assessment = rescored ? getOpportunityAssessment({ ...lead, market: rescored.market }, rescored.config) : savedAssessment;
   const applyEstimate = async (market: MarketEstimate) => {
-    const config = await axios.get<{ config: BuyBoxConfig }>("/api/buybox").then((res) => res.data.config, () => DEFAULT_BUY_BOX);
-    setLead((current) => ({ ...current, market }));
-    setAssessment(getOpportunityAssessment({ ...lead, market }, config));
+    try {
+      const { data } = await axios.get<{ config: BuyBoxConfig }>("/api/buybox");
+      setLookup({ leadId: lead.id, market, config: data.config });
+    } catch {
+      setLookup({ leadId: lead.id, market, config: DEFAULT_BUY_BOX });
+      setBuyBoxNote("Couldn't load your buy box — assessed against default settings.");
+    }
   };
 
   const checkable = hasVinAndLink(lead);
@@ -456,6 +464,13 @@ export default function LeadModal({
                       {buyBoxNote && (
                         <p className="t-footnote" style={{ color: "var(--yellow)", marginTop: 8 }}>{buyBoxNote}</p>
                       )}
+                      {rescored && (
+                        <p className="t-footnote" style={{ color: "var(--label-secondary)", marginTop: 8 }}>
+                          Re-scored with {rescored.market.count} similar cars
+                          {savedAssessment && savedAssessment.recommendation !== assessment.recommendation ? ` (it was ${savedAssessment.recommendation})` : ""}. The
+                          results aren&apos;t saved, so your feed still goes by the asking price.
+                        </p>
+                      )}
                       {onAction && (
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
                           <button
@@ -556,6 +571,12 @@ export default function LeadModal({
                 </motion.div>
               )}
 
+              <motion.div variants={listItem}>
+                <SectionCard title="Similar cars">
+                  <SimilarCars key={lead.id} lead={lead} sample={fixture} onEstimate={fixture ? undefined : applyEstimate} />
+                </SectionCard>
+              </motion.div>
+
               {/* Outcome banner: why this lead was Passed / marked Lost */}
               {lead.outcomeReason && (lead.passedAt || lead.stage === "Lost") && (
                 <motion.div
@@ -627,12 +648,6 @@ export default function LeadModal({
                   </SectionCard>
                 </motion.div>
               )}
-
-              <motion.div variants={listItem}>
-                <SectionCard title="Similar cars">
-                  <SimilarCars key={lead.id} lead={lead} sample={fixture} onEstimate={fixture ? undefined : applyEstimate} />
-                </SectionCard>
-              </motion.div>
 
               {/* ── Vehicle + provenance ─────────────────────── */}
               <motion.div
@@ -828,11 +843,11 @@ export default function LeadModal({
 
           {activeTab === "activity" && (
             <div style={{ maxWidth: 640 }}>
-              <ActivityTimeline leadId={lead.id} reloadKey={activityReload} />
+              <ActivityTimeline leadId={lead.id} reloadKey={activityReload} you={viewer?.email} />
             </div>
           )}
           {activeTab === "chat" && <ChatMock key={lead.id} leadId={lead.id} sellerName={lead.sellerName} />}
-          {activeTab === "history" && <CarfaxMock vdpUrl={lead.vdp_url} source={lead.source} />}
+          {activeTab === "history" && <CarfaxMock vdpUrl={lead.vdp_url} source={lead.source} sample={fixture} />}
         </motion.div>
       </AnimatePresence>
     </Sheet>

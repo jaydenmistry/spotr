@@ -12,10 +12,22 @@ import { EmptyState } from "@/components/ui/EmptyState";
 export default function CarfaxMock({
   vdpUrl,
   source,
+  sample = false,
 }: {
   vdpUrl: string | null;
   source: string | null;
+  sample?: boolean;
 }) {
+  if (sample) {
+    return (
+      <EmptyState
+        icon={FileSearch}
+        title="No history for a sample car"
+        body="This car is made up, so there's no report or listing behind it. For real cars, Spotr points you to the original listing and a history report provider."
+      />
+    );
+  }
+
   return (
     <EmptyState
       icon={FileSearch}
