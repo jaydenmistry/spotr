@@ -122,7 +122,7 @@ export default function TopStats({
         );
 
         const baseStyle: React.CSSProperties = {
-          flex: "1 1 180px",
+          flex: "1 1 150px", // two to a row on a phone
           textAlign: "left",
           background: item.pressed ? `linear-gradient(160deg, ${tone(item.color, 12)}, transparent 60%), var(--bg-card)` : "var(--bg-card)",
           borderRadius: "var(--radius-lg)",
