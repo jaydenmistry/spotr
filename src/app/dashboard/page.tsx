@@ -388,52 +388,56 @@ export default function DashboardPage() {
         subtitle="Your acquisition command center — what needs action, what's worth pursuing, and what happened last."
         actions={
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          <label style={toolbarFieldStyle}>
-            <MapPin style={{ width: 14, height: 14, color: "var(--tint)", flexShrink: 0 }} aria-hidden="true" />
-            ZIP
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={5}
-              aria-label="ZIP code"
-              value={zipCode}
-              onChange={(e) => setZipCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
-              className="tabular" style={{ ...toolbarInputStyle, width: 66 }}
-              placeholder="30043"
-            />
-          </label>
-          <label style={toolbarFieldStyle}>
-            {/* Ingestion radius for Pull Listings only — it does NOT filter the
-                board/attention views (every eligible lead is always shown).
-                Named "Pull radius" so it can't be confused with the explicit
-                "Within radius" view filter under More filters. */}
-            Pull radius
-            <input
-              type="number"
-              min={10}
-              max={100}
-              step={10}
-              aria-label="Pull radius in miles — applies to new listing pulls only, not to what is shown below"
-              value={radiusMiles}
-              onChange={(e) => setRadiusMiles(Math.max(10, Math.min(100, Number(e.target.value) || 100)))}
-              className="tabular" style={{ ...toolbarInputStyle, width: 74 }}
-            />
-            mi
-          </label>
-          <label style={toolbarFieldStyle}>
-            <Database style={{ width: 14, height: 14, color: "var(--tint)", flexShrink: 0 }} aria-hidden="true" />
-            Pull
-            <input
-              type="number"
-              min={100}
-              max={1500}
-              step={100}
-              aria-label="Number of listings to pull"
-              value={fetchLimit}
-              onChange={(e) => setFetchLimit(Math.max(100, Math.min(1500, Number(e.target.value) || 1000)))}
-              className="tabular" style={{ ...toolbarInputStyle, width: 80 }}
-            />
-          </label>
+          {!viewer?.demo && (
+            <>
+              <label style={toolbarFieldStyle}>
+                <MapPin style={{ width: 14, height: 14, color: "var(--tint)", flexShrink: 0 }} aria-hidden="true" />
+                ZIP
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={5}
+                  aria-label="ZIP code"
+                  value={zipCode}
+                  onChange={(e) => setZipCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                  className="tabular" style={{ ...toolbarInputStyle, width: 66 }}
+                  placeholder="30043"
+                />
+              </label>
+              <label style={toolbarFieldStyle}>
+                {/* Ingestion radius for Pull Listings only — it does NOT filter the
+                    board/attention views (every eligible lead is always shown).
+                    Named "Pull radius" so it can't be confused with the explicit
+                    "Within radius" view filter under More filters. */}
+                Pull radius
+                <input
+                  type="number"
+                  min={10}
+                  max={100}
+                  step={10}
+                  aria-label="Pull radius in miles — applies to new listing pulls only, not to what is shown below"
+                  value={radiusMiles}
+                  onChange={(e) => setRadiusMiles(Math.max(10, Math.min(100, Number(e.target.value) || 100)))}
+                  className="tabular" style={{ ...toolbarInputStyle, width: 74 }}
+                />
+                mi
+              </label>
+              <label style={toolbarFieldStyle}>
+                <Database style={{ width: 14, height: 14, color: "var(--tint)", flexShrink: 0 }} aria-hidden="true" />
+                Pull
+                <input
+                  type="number"
+                  min={100}
+                  max={1500}
+                  step={100}
+                  aria-label="Number of listings to pull"
+                  value={fetchLimit}
+                  onChange={(e) => setFetchLimit(Math.max(100, Math.min(1500, Number(e.target.value) || 1000)))}
+                  className="tabular" style={{ ...toolbarInputStyle, width: 80 }}
+                />
+              </label>
+            </>
+          )}
           <button
             type="button"
             id="pull-listings"
@@ -442,7 +446,7 @@ export default function DashboardPage() {
             className="btn btn-primary pressable"
           >
             <RefreshCw style={{ width: 14, height: 14, animation: fetchingLeads ? "spin 0.8s linear infinite" : "none" }} aria-hidden="true" />
-            {fetchingLeads ? "Pulling…" : "Pull listings"}
+            {fetchingLeads ? "Pulling…" : viewer?.demo ? "Pull sample listings" : "Pull listings"}
           </button>
         </div>
         }

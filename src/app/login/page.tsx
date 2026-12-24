@@ -162,6 +162,10 @@ export default function LoginPage() {
             <Link href="/request-access" style={{ color: "var(--tint-text)", fontWeight: 600, textDecoration: "none" }}>
               Request access
             </Link>
+            , or{" "}
+            <Link href="/demo" prefetch={false} style={{ color: "var(--tint-text)", fontWeight: 600, textDecoration: "none" }}>
+              try the demo
+            </Link>
           </p>
         </motion.div>
 

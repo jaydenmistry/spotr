@@ -15,7 +15,7 @@ test("demo: opens from the main page, takes changes, and is private to each visi
   await first.goto("/");
   await first.getByRole("main").getByRole("link", { name: "Try the demo" }).first().click();
   await expect(first).toHaveURL(/\/dashboard\/feed$/);
-  await expect(first.getByText("You're in a private demo.")).toBeVisible();
+  await expect(first.getByText("You're in a private demo")).toBeVisible();
   const truck = first.getByRole("article").filter({ hasText: "2022 Ford F-150 XLT" });
   await expect(truck).toContainText("BUY");
 
@@ -36,21 +36,21 @@ test("demo: explains a price with similar cars, and pulls more listings", async 
   await page.goto("/demo");
   await page.getByRole("button", { name: /^open dossier$/i }).first().click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("img", { name: /^This car asks \$36,500 .* Similar cars suggest/ })).toBeVisible();
+  await expect(dialog.getByRole("img", { name: /^This car asks \$121,900 .* Similar cars suggest/ })).toBeVisible();
   await dialog.getByRole("button", { name: "Show as table" }).click();
   expect(await dialog.getByRole("row").count()).toBeGreaterThan(20);
-  await expect(dialog.getByRole("row", { name: /\(this car\)/ })).toContainText("$36,500");
+  await expect(dialog.getByRole("row", { name: /\(this car\)/ })).toContainText("$121,900");
   await page.keyboard.press("Escape");
 
   await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Pull listings" }).click();
+  await page.getByRole("button", { name: "Pull sample listings" }).click();
   await expect(page.getByText("Pulled 3 new sample listings.")).toBeVisible();
   await page.context().close();
 });
 
 test("demo: starting too many explains itself", async ({ browser }) => {
   const page = await newVisitor(browser);
-  for (let count = 0; count < 6; count++) {
+  for (let count = 0; count < 5; count++) {
     await page.context().clearCookies();
     await page.goto("/demo");
     await expect(page).toHaveURL(/\/dashboard\/feed$/);

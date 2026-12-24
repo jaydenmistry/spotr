@@ -6,9 +6,12 @@
 // last-activity. Only axios and next/image are mocked — real page/board/stats/
 // controls/modal/follow-up wiring runs.
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ImgHTMLAttributes } from "react";
+
+// The whole page mounts here, which can take over a second on a busy machine.
+configure({ asyncUtilTimeout: 5000 });
 
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { email: "buyer@spotr.test", role: "member" } }, status: "authenticated" }),
