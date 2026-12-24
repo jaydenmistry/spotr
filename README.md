@@ -44,7 +44,7 @@ These are the calls I spent the most time on, and why I made them.
 
 The most important rule in the app is that an estimate never looks like a price. A listing's asking price comes from the provider, while the retail range, max offer and score are Spotr's own heuristic. If those two ever get mixed up, a buyer could overpay for a car based on a number nobody actually quoted them.
 
-So every value in the scoring code carries its source with it (`provider`, `comparables`, `heuristic`, `setting`, `assumption`, or `unavailable`), and the UI reads that label from the data instead of hardcoding it. You can see it in the screenshot above, under each number there's either "Listing price" or "Spotr estimate." I also renamed the old "AI scoring" copy, since the scoring is a deterministic heuristic and calling it AI would've been misleading.
+So every value in the scoring code carries its source with it (`provider`, `comparables`, `heuristic`, `setting`, `assumption`, or `unavailable`), and the UI reads that label from the data instead of hardcoding it. You can see it in the screenshots above. Under each number it says where it's from, like "Demo listing," "23 similar sample cars" or "Spotr estimate." I also renamed the old "AI scoring" copy, since the scoring is a deterministic heuristic and calling it AI would've been misleading.
 
 ### A score you can open up
 
@@ -52,11 +52,11 @@ A single number is easy to ignore if you don't trust it. The Spotr score is buil
 
 ### Pricing a car against similar cars
 
-The first version of the value estimate was just the asking price times a constant. The problem is that it always agrees with the seller, so a car listed $20,000 under the market looked the same as one listed at a fair price. Now Spotr takes a group of similar cars and works out how much a mile and a model year are worth for that model. Then it moves each of them to this car's year and mileage and takes the middle.
+The first version of the value estimate was just the asking price with a few fixed adjustments. The problem is that it always agrees with the seller, so a car listed $20,000 under the market looked the same as one listed at a fair price. Now Spotr takes a group of similar cars and works out how much a mile and a model year are worth for that model. Then it moves each of them to this car's year and mileage and takes the middle.
 
-It uses medians instead of averages, since used-car listings always have a few salvage titles and typos in them, and one Accord listed for $310,000 shouldn't change what a normal one is worth. If there are fewer than six similar cars it doesn't guess. It goes back to the old estimate and labels it that way.
+It uses medians instead of averages, since used-car listings always have a few salvage titles and typos in them, and one Accord listed for $310,000 shouldn't change what a normal one is worth. If there are fewer than eight similar cars, or this car is a lot older or more driven than all of them, it doesn't guess. It goes back to the old estimate and labels it that way.
 
-I also wanted to measure it instead of just trusting it. So the tests build a simulated market of 1,000 cars where the real value of every car is known, and check how close the estimate gets. The typical error is under 3%, and it finds 93 of the 100 bargains hidden in there with 14 false alarms. The old version finds none of them. It's a simulated market, so that shows the method can handle messy listings, not how accurate it'd be on real prices. You can run it with `npx vitest run src/lib/valuation.test.ts --reporter=verbose`.
+I also wanted to measure it instead of just trusting it. So the tests build a simulated market of 1,000 cars where the real value of every car is known, and check how close the estimate gets. The typical error is under 3%, and it finds 93 of the 100 bargains hidden in there with 14 false alarms. When I tried it on seven other random markets it found 92 to 96, with 8 to 29 false alarms. The old version can't find any, because its estimate never goes more than 10% from the asking price. It's a simulated market, so that shows the method can handle messy listings, not how accurate it'd be on real prices. You can run it with `npx vitest run src/lib/valuation.test.ts --reporter=verbose`.
 
 ### Workspaces that can't see each other
 
@@ -87,7 +87,7 @@ Buyers move through dozens of listings in a row, so the feed is fully keyboard d
 
 ### Only compliant data sources
 
-Listings come from Marketcheck's licensed API. Spotr doesn't scrape marketplaces, automate logins, or try to get around any site's terms, even where that would be easier. Each pull fans out into many metered requests, so pulls are rate-limited (10 per 10 minutes) and capped at 1,500 listings, and results are deduplicated by VIN. If a car is already in Spotr, pulling it again updates its price and mileage instead of adding it twice. Similar-car lookups for a real listing only happen when someone asks for one, and the results aren't saved. The public demo only uses made-up cars, so visitors never see provider data.
+Listings come from Marketcheck's licensed API. Spotr doesn't scrape marketplaces, automate logins, or try to get around any site's terms, even where that would be easier. Each pull fans out into many metered requests, so pulls are rate-limited (10 per 10 minutes) and capped at 1,500 listings, and results are deduplicated by VIN. If a car is already in Spotr, pulling it again updates its price and mileage instead of adding it twice. Similar-car lookups for a real listing only happen when someone asks for one, there's a daily limit on them, and the results aren't saved. The public demo only uses made-up cars, so visitors never see provider data.
 
 ### Simple infrastructure on purpose
 
@@ -122,7 +122,7 @@ npm run test:inventory    # inventory page suite
 npm run build && npm run test:e2e:docker   # Playwright end-to-end and visual regression
 ```
 
-There are over 410 unit and component tests covering scoring, valuation, workspace isolation, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and the high 70s on the simulated slow phone, both measured on a machine without a GPU.
+There are over 440 unit and component tests covering scoring, valuation, workspace isolation, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and the high 70s on the simulated slow phone, both measured on a machine without a GPU.
 
 ## Running locally
 
