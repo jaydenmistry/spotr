@@ -18,7 +18,7 @@ import {
   UserCheck,
   UserPlus,
 } from "lucide-react";
-import { parseActivityDetail, type ActivityRecord } from "@/lib/followUp";
+import { parseActivityDetail, summaryFor, type ActivityRecord } from "@/lib/followUp";
 import type { LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -240,7 +240,7 @@ export default function ActivityTimeline({
                       <Icon style={{ width: 13, height: 13, color: meta.color }} aria-hidden="true" />
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <p style={{ fontSize: 14, color: "var(--label)", fontWeight: 600, paddingTop: 4 }}>{you ? activity.summary.replace(you, "you") : activity.summary}</p>
+                      <p style={{ fontSize: 14, color: "var(--label)", fontWeight: 600, paddingTop: 4 }}>{summaryFor(you, activity.summary)}</p>
                       {extra && (
                         <p style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 2, overflowWrap: "anywhere" }}>{extra}</p>
                       )}

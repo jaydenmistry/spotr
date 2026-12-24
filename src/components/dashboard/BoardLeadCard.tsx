@@ -11,7 +11,7 @@ import {
 } from "@/lib/vehicleAnalytics";
 import type { Recommendation } from "@/lib/opportunity";
 import { isTerminalStage } from "@/lib/stages";
-import { getFollowUpStatus } from "@/lib/followUp";
+import { getFollowUpStatus, summaryFor } from "@/lib/followUp";
 import { RECOMMENDATION_COLORS } from "@/lib/ui/colors";
 import { safePhotoUrl } from "@/lib/url";
 
@@ -126,11 +126,14 @@ export default function BoardLeadCard({
   lead,
   onClick,
   now,
+  you,
   recommendation,
 }: {
   lead: LeadRecord;
   onClick: () => void;
   now?: Date;
+  /** The viewer's email. */
+  you?: string | null;
   recommendation?: Recommendation;
 }) {
   const status = getFollowUpStatus(lead, now);
@@ -343,7 +346,7 @@ export default function BoardLeadCard({
         <p
           title={
             TEMPLATE_ONLY_ACTIVITY_TYPES.has(lead.lastActivity.type)
-              ? lead.lastActivity.summary
+              ? summaryFor(you, lead.lastActivity.summary)
               : undefined
           }
           style={{
@@ -354,7 +357,7 @@ export default function BoardLeadCard({
             whiteSpace: "nowrap",
           }}
         >
-          {activityLabel(lead.lastActivity)} · {relativeTime(lead.lastActivity.createdAt, clock)}
+          {summaryFor(you, activityLabel(lead.lastActivity))} · {relativeTime(lead.lastActivity.createdAt, clock)}
         </p>
       )}
 
@@ -397,8 +400,8 @@ export default function BoardLeadCard({
           </div>
           {lead.assignedTo && (
             <span
-              title={`Assigned to ${lead.assignedTo}`}
-              aria-label={`Assigned to ${lead.assignedTo}`}
+              title={summaryFor(you, `Assigned to ${lead.assignedTo}`)}
+              aria-label={summaryFor(you, `Assigned to ${lead.assignedTo}`)}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -414,7 +417,7 @@ export default function BoardLeadCard({
               }}
             >
               <UserRound style={{ width: 9, height: 9 }} aria-hidden="true" />
-              {initialsOf(lead.assignedTo)}
+              {lead.assignedTo === you ? "You" : initialsOf(lead.assignedTo)}
             </span>
           )}
         </div>

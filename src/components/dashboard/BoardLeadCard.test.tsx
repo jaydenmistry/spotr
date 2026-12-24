@@ -121,6 +121,22 @@ describe("BoardLeadCard interaction surface", () => {
   });
 });
 
+describe("BoardLeadCard assignee", () => {
+  const assigned = lead({ assignedTo: "sam.lee@spotr.test", lastActivity: { type: "assigned", summary: "Assigned to sam.lee@spotr.test", createdAt: daysAgo(1) } });
+
+  it("shows a teammate's initials", () => {
+    render(<BoardLeadCard lead={assigned} you="pat@spotr.test" onClick={() => {}} now={NOW} />);
+    expect(screen.getByLabelText("Assigned to sam.lee@spotr.test").textContent).toBe("SL");
+  });
+
+  it("calls the viewer's own cars theirs", () => {
+    const { container } = render(<BoardLeadCard lead={assigned} you="sam.lee@spotr.test" onClick={() => {}} now={NOW} />);
+    expect(screen.getByLabelText("Assigned to you").textContent).toBe("You");
+    expect(screen.getByText(/^Assigned to you ·/)).toBeTruthy();
+    expect(container.innerHTML).not.toContain("sam.lee");
+  });
+});
+
 describe("BoardLeadCard last-activity PII containment", () => {
   it("does not render buyer free text from a next_action_set summary", () => {
     const { container } = render(

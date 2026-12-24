@@ -184,6 +184,11 @@ export interface ActivityRecord {
   createdAt: string;
 }
 
+/** An activity's summary as one person reads it: their own address becomes "you". */
+export function summaryFor(viewer: string | null | undefined, summary: string): string {
+  return viewer ? summary.replace(viewer, "you") : summary;
+}
+
 export function parseActivityDetail(detail: string | null): Record<string, unknown> | null {
   if (!detail) return null;
   try {

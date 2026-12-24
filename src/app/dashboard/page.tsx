@@ -574,6 +574,7 @@ export default function DashboardPage() {
         <KanbanBoard
           leads={visibleLeads}
           now={now}
+          you={viewer?.email}
           recommendationOf={recommendationOf}
           onLeadClick={(lead) => setSelectedLead(lead)}
           onLeadUpdate={(updatedLeads) => {

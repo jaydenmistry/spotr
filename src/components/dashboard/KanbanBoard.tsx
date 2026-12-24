@@ -42,6 +42,7 @@ export default function KanbanBoard({
   onLeadClick,
   onLeadUpdate,
   now,
+  you,
   recommendationOf,
 }: {
   leads: LeadRecord[];
@@ -49,6 +50,8 @@ export default function KanbanBoard({
   onLeadUpdate: (updatedLeads: LeadRecord[]) => void;
   /** Shared clock, forwarded to each card's follow-up status. */
   now?: Date;
+  /** The viewer's email, so their own cars read as theirs. */
+  you?: string | null;
   /** Recommendation per lead id, computed once by the page. */
   recommendationOf?: (lead: LeadRecord) => Recommendation | undefined;
 }) {
@@ -361,6 +364,7 @@ export default function KanbanBoard({
                               <BoardLeadCard
                                 lead={lead}
                                 now={now}
+                                you={you}
                                 recommendation={recommendationOf?.(lead)}
                                 onClick={() => onLeadClick(lead)}
                               />
