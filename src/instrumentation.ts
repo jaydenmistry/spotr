@@ -10,6 +10,7 @@ export async function register() {
     // The privacy policy says demos are gone after a day, visitors or not.
     const { deleteExpiredDemos } = await import("@/lib/demo");
     const clear = () => deleteExpiredDemos().catch((error) => console.error("Clearing expired demos failed:", error));
+    void clear();
     setInterval(clear, HOUR_MS).unref();
   }
 

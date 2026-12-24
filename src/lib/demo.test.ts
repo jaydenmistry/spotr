@@ -24,6 +24,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
 import { createDemo, deleteExpiredDemos, DEMO_LIFETIME_MS } from "./demo";
 import { DEMO_CARS } from "./demoCars";
+import { rankSamples } from "./sampleListings";
 
 type Visitor = Awaited<ReturnType<typeof createDemo>>;
 interface FeedLead {
@@ -31,7 +32,7 @@ interface FeedLead {
   vin: string;
   listingTitle: string;
   market: { count: number } | null;
-  assessment: { recommendation: string; estimatedRange: { source: string } };
+  assessment: { recommendation: string; finalOpportunityScore: number; estimatedRange: { source: string } };
 }
 
 const as = (visitor: Visitor) => getServerSession.mockResolvedValue({ user: { ...visitor, demo: true } });
@@ -98,6 +99,32 @@ describe("a visitor's demo", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
+  it("scores cars the way the main page does", async () => {
+    as(await createDemo());
+    const { leads: cars } = await readFeed();
+    const onTheMainPage = rankSamples().map(({ lead, assessment }) => [lead.listingTitle, assessment.recommendation, assessment.finalOpportunityScore]);
+    const inTheDemo = cars.map(({ listingTitle, assessment }) => [listingTitle, assessment.recommendation, assessment.finalOpportunityScore]);
+    expect(inTheDemo).toEqual(expect.arrayContaining(onTheMainPage));
+    expect(cars[0].listingTitle).toBe("2020 Porsche 911 Carrera S");
+  });
+
+  it("never looks up a made-up car with the provider, even outside a demo", async () => {
+    await prisma.lead.create({ data: { id: "fixture", workspaceId: "default", vin: "SPOTR-FEED-0001", make: "Porsche", model: "911", year: 2019, miles: 21800, price: 118500 } });
+    getServerSession.mockResolvedValue({ user: { id: "owner", email: "owner@example.com", workspaceId: "default" } });
+    expect(await (await comparables.GET(new Request("http://test/api?leadId=fixture"))).json()).toMatchObject({ estimate: null, provider: "Sample data" });
+    expect(provider).not.toHaveBeenCalled();
+    await prisma.lead.delete({ where: { id: "fixture" } });
+  });
+
+  it("has a daily lid on what one visitor can write", async () => {
+    as(await createDemo());
+    const [car] = (await readFeed()).leads;
+    rateLimit.mockImplementation((key) => !key.startsWith("demo-writes"));
+    expect((await action.POST(send({ leadId: car.id, action: "watch" }))).status).toBe(429);
+    expect((await readFeed()).total).toBeGreaterThan(0);
+    rateLimit.mockImplementation(() => true);
+  });
+
   it("limits practice chat, which costs real API calls", async () => {
     const visitor = await createDemo();
     as(visitor);
@@ -120,6 +147,16 @@ describe("cleaning up", () => {
     expect(await prisma.lead.count({ where: { workspaceId: fresh.workspaceId } })).toBeGreaterThan(0);
     expect(await prisma.lead.findUnique({ where: { id: "real" } })).not.toBeNull();
   });
+
+  it("makes room by dropping the oldest, so nobody can take every place", async () => {
+    const start = new Date();
+    await deleteExpiredDemos(new Date(start.getTime() + 2 * DEMO_LIFETIME_MS));
+    const [oldest, middle] = [await createDemo(new Date(start.getTime() - 2000)), await createDemo(new Date(start.getTime() - 1000))];
+    const newest = await createDemo(start, 2);
+    const left = await prisma.workspace.findMany({ where: { kind: "demo" }, select: { id: true } });
+    expect(left.map(({ id }) => id).sort()).toEqual([middle.workspaceId, newest.workspaceId].sort());
+    expect(await prisma.user.findUnique({ where: { id: oldest.id } })).toBeNull();
+  });
 });
 
 describe("starting one", () => {
@@ -134,6 +171,13 @@ describe("starting one", () => {
     const before = await prisma.workspace.count();
     await expect(authorize()).rejects.toThrow("TooManyDemos");
     expect(await prisma.workspace.count()).toBe(before);
+  });
+
+  it("doesn't show visitors a database error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = vi.spyOn(prisma, "$transaction").mockRejectedValue(new Error("SQLITE_BUSY: database is locked in /app/data/prod.db"));
+    await expect(authorize()).rejects.toThrow(/^DemoFailed$/);
+    broken.mockRestore();
   });
 
   it("can't be opened with a password", async () => {

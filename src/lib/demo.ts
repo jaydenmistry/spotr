@@ -2,18 +2,18 @@
 // sample cars, that deletes itself a day later. Server only.
 import type { Prisma } from "@prisma/client";
 import type { Member } from "@/lib/auth";
-import type { BuyBoxConfig } from "@/lib/buyBox";
 import { prisma } from "@/lib/db/prisma";
-import { DEMO_CARS, demoListing, demoVin, type DemoCar } from "@/lib/demoCars";
+import { DEMO_BUY_BOX, DEMO_CARS, demoListing, demoVin, type DemoCar } from "@/lib/demoCars";
 import { buildNextActionDetail, buildNoteDetail, buildOfferDetail, buildOutcomeDetail, buildStageDetail, type OutcomeReasonCode } from "@/lib/followUp";
-import { DEMOS_FULL } from "@/lib/login";
 import type { Stage } from "@/lib/stages";
 import { formatCurrency } from "@/lib/vehicleAnalytics";
 
 const HOUR_MS = 60 * 60 * 1000;
 export const DEMO_LIFETIME_MS = 24 * HOUR_MS;
-/** Far more than a day of visitors; only here so a bot can't fill the disk. */
-export const MAX_DEMOS = 500;
+/** Past this many, the oldest make room for new ones, so nobody can lock others out by taking every place. */
+export const MAX_DEMOS = 1000;
+/** Prisma allows 5 seconds by default, which a busy SQLite file could use up waiting its turn. */
+const PATIENT = { maxWait: 10_000, timeout: 15_000 };
 
 /** What happened to a car before the visitor arrived. Times are in hours, so the demo always looks current. */
 interface Story {
@@ -45,28 +45,6 @@ const STORIES: Record<string, Story> = {
   "AUDI-RS5": { foundHoursAgo: 0, waiting: true },
 };
 
-export const DEMO_BUY_BOX: BuyBoxConfig = {
-  yearMin: 2012,
-  yearMax: 2024,
-  maxMileage: 60000,
-  acquisitionMin: 15000,
-  acquisitionMax: 225000,
-  targetRetailMin: null,
-  targetRetailMax: null,
-  targetMinGross: 3500,
-  radiusMiles: 100,
-  makeRules: [
-    { make: "Porsche", priority: "Core" },
-    { make: "Toyota", priority: "Core" },
-    { make: "Ford", priority: "Core" },
-    { make: "Jeep", priority: "Opportunistic" },
-    { make: "Ferrari", priority: "Opportunistic" },
-    { make: "McLaren", priority: "Opportunistic" },
-    { make: "Chevrolet", priority: "Opportunistic" },
-  ],
-  excludedKeywords: ["salvage", "rebuilt"],
-};
-
 /** The car's history as the app itself would have written it, oldest first. */
 function historyOf(car: DemoCar, story: Story, now: Date, email: string): Prisma.ActivityCreateWithoutLeadInput[] {
   const at = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * HOUR_MS);
@@ -75,7 +53,8 @@ function historyOf(car: DemoCar, story: Story, now: Date, email: string): Prisma
   if (story.watched) entries.push({ hoursAgo: foundHoursAgo - 1, type: "watched", summary: "Added to watchlist" });
   if (story.assigned) entries.push({ hoursAgo: foundHoursAgo - 1, type: "assigned", summary: `Assigned to ${email}` });
   if (note) entries.push({ hoursAgo: note.hoursAgo, type: "note_added", summary: "Note added", detail: buildNoteDetail(note.text) });
-  if (stage && !lost) entries.push({ hoursAgo: (offer?.hoursAgo ?? 6) + 1, type: "stage_changed", summary: `Stage changed: New Leads → ${stage}`, detail: buildStageDetail("New Leads", stage) });
+  // An offer moves a deal to Offer Made just before it's logged, and to Acquired once it's accepted.
+  if (stage && !lost) entries.push({ hoursAgo: (offer?.hoursAgo ?? 6) + (stage === "Acquired" ? -2 : 1), type: "stage_changed", summary: `Stage changed: New Leads → ${stage}`, detail: buildStageDetail("New Leads", stage) });
   if (offer) entries.push({ hoursAgo: offer.hoursAgo, type: "offer_recorded", summary: `Recorded offer of ${formatCurrency(offer.amount)}`, detail: buildOfferDetail(offer.amount, offer.note) });
   if (next) {
     const due = at(-next.dueInHours);
@@ -102,25 +81,36 @@ function leadFor(car: DemoCar, now: Date, user: { id: string; email: string }, w
   };
 }
 
-/** Demos only: the filter can't match a dealership's workspace. */
-export async function deleteExpiredDemos(now = new Date()) {
-  const expired = { kind: "demo", expiresAt: { lt: now } };
+/** Demos only: whatever else is asked for, this can't match a dealership's workspace. */
+async function deleteDemos(which: Prisma.WorkspaceWhereInput) {
+  const demos = { ...which, kind: "demo" };
   await prisma.$transaction([
-    prisma.lead.deleteMany({ where: { workspace: expired } }),
-    prisma.buyBox.deleteMany({ where: { workspace: expired } }),
-    prisma.user.deleteMany({ where: { workspace: expired } }),
-    prisma.workspace.deleteMany({ where: expired }),
+    prisma.lead.deleteMany({ where: { workspace: demos } }),
+    prisma.buyBox.deleteMany({ where: { workspace: demos } }),
+    prisma.user.deleteMany({ where: { workspace: demos } }),
+    prisma.workspace.deleteMany({ where: demos }),
   ]);
 }
 
-/** A new visitor's workspace and the account that opens it. */
-export async function createDemo(now = new Date()) {
-  // Starting a demo is the only thing that adds demo data, so it's also when old ones are cleared.
+export function deleteExpiredDemos(now = new Date()) {
+  return deleteDemos({ expiresAt: { lt: now } });
+}
+
+async function makeRoom(now: Date, max: number) {
   await deleteExpiredDemos(now);
-  if ((await prisma.workspace.count({ where: { kind: "demo" } })) >= MAX_DEMOS) throw new Error(DEMOS_FULL);
+  const extra = (await prisma.workspace.count({ where: { kind: "demo" } })) - (max - 1);
+  if (extra <= 0) return;
+  const oldest = await prisma.workspace.findMany({ where: { kind: "demo" }, orderBy: { createdAt: "asc" }, take: extra, select: { id: true } });
+  await deleteDemos({ id: { in: oldest.map(({ id }) => id) } });
+}
+
+/** A new visitor's workspace and the account that opens it. */
+export async function createDemo(now = new Date(), max = MAX_DEMOS) {
+  // Tidying up is no reason to turn a visitor away.
+  await makeRoom(now, max).catch((error) => console.error("Clearing old demos failed:", error));
 
   return prisma.$transaction(async (tx) => {
-    const { id: workspaceId } = await tx.workspace.create({ data: { kind: "demo", expiresAt: new Date(now.getTime() + DEMO_LIFETIME_MS) } });
+    const { id: workspaceId } = await tx.workspace.create({ data: { kind: "demo", createdAt: now, expiresAt: new Date(now.getTime() + DEMO_LIFETIME_MS) } });
     const user = await tx.user.create({
       // "!" isn't a password hash, so nobody can sign in to this account with one.
       data: { workspaceId, email: `visitor-${workspaceId.slice(-8)}@demo.invalid`, password: "!", role: "member" },
@@ -132,15 +122,16 @@ export async function createDemo(now = new Date()) {
       await tx.lead.create({ data: leadFor(car, now, user, workspaceId) });
     }
     return user;
-  });
+  }, PATIENT);
 }
 
 /** What "Pull listings" does in a demo: the rest of the sample cars arrive. Nothing leaves the server. */
 export async function pullDemoCars({ db, workspaceId, id, email }: Member, now = new Date()) {
-  const have = new Set((await db.lead.findMany({ select: { vin: true } })).map(({ vin }) => vin));
-  const arriving = DEMO_CARS.filter((car) => !have.has(demoVin(car)));
-  for (const car of arriving) {
-    await db.lead.create({ data: leadFor(car, now, { id, email }, workspaceId) });
-  }
-  return arriving.length;
+  // One transaction, so a double click can't bring the same cars twice.
+  return db.$transaction(async (tx) => {
+    const have = new Set((await tx.lead.findMany({ select: { vin: true } })).map(({ vin }) => vin));
+    const arriving = DEMO_CARS.filter((car) => !have.has(demoVin(car)));
+    for (const car of arriving) await tx.lead.create({ data: leadFor(car, now, { id, email }, workspaceId) });
+    return arriving.length;
+  }, PATIENT);
 }

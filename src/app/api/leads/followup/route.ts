@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { requireMember } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
 import {
@@ -36,7 +36,7 @@ const currency = new Intl.NumberFormat("en-US", {
 });
 
 export async function POST(request: Request) {
-  const member = await requireMember();
+  const member = await requireWriter();
   if ("response" in member) return member.response;
   const { db } = member;
 

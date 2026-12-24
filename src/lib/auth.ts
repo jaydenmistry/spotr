@@ -6,14 +6,16 @@ import { prisma } from "@/lib/db/prisma";
 import { workspaceDb, type WorkspaceDb } from "@/lib/db/workspaceDb";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { createDemo } from "@/lib/demo";
-import { TOO_MANY_ATTEMPTS, TOO_MANY_DEMOS } from "@/lib/login";
+import { DEMO_FAILED, TOO_MANY_ATTEMPTS, TOO_MANY_DEMOS } from "@/lib/login";
 import { isAdmin, isRole } from "@/lib/roles";
 
 const LOGIN_ATTEMPTS_PER_WINDOW = 10;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
-const DEMOS_PER_HOUR = 6;
-const ALL_DEMOS_PER_HOUR = 120;
+const DEMOS_PER_HOUR = 5;
+const ALL_DEMOS_PER_HOUR = 300;
+/** Room to try everything, and a lid on how much a bot can write. */
+const DEMO_WRITES_PER_DAY = 400;
 const HOUR_MS = 60 * 60 * 1000;
 
 // Checked when the email doesn't exist, so the response takes as long as it
@@ -68,8 +70,14 @@ export const authOptions: AuthOptions = {
         if (!rateLimit(`demo:${ip}`, DEMOS_PER_HOUR, HOUR_MS) || !rateLimit("demo:all", ALL_DEMOS_PER_HOUR, HOUR_MS)) {
           throw new Error(TOO_MANY_DEMOS);
         }
-        const { id, email, sessionVersion, workspaceId } = await createDemo();
-        return { id, email, role: "member", sessionVersion, workspaceId };
+        try {
+          const { id, email, sessionVersion, workspaceId } = await createDemo();
+          return { id, email, role: "member", sessionVersion, workspaceId };
+        } catch (error) {
+          // NextAuth sends the message to the browser, and a database error's says too much.
+          console.error("Starting a demo failed:", error);
+          throw new Error(DEMO_FAILED);
+        }
       },
     }),
   ],
@@ -138,6 +146,19 @@ export async function requireMember(): Promise<Member | { response: NextResponse
     return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
   return { id: user.id, email: user.email, workspaceId: user.workspaceId, demo: user.demo === true, db: workspaceDb(user.workspaceId) };
+}
+
+/** requireMember() for routes that change something, with a daily lid on what one demo can write. */
+export async function requireWriter(): Promise<Member | { response: NextResponse }> {
+  const member = await requireMember();
+  if ("response" in member || !member.demo || rateLimit(`demo-writes:${member.workspaceId}`, DEMO_WRITES_PER_DAY, 24 * HOUR_MS)) return member;
+  return { response: NextResponse.json({ error: "That's all the changes one demo can hold. Start a new one to keep going." }, { status: 429 }) };
+}
+
+/** Whether someone is an admin right now, according to the database rather than their session. */
+export async function isAdminNow(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return isAdmin(user?.role);
 }
 
 /**

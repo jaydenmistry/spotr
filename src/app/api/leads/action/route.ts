@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { requireMember } from "@/lib/auth";
+import { isAdminNow, requireWriter } from "@/lib/auth";
 import { FEED_ACTIONS, isFeedAction, type FeedAction } from "@/lib/feedActions";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
@@ -12,7 +12,6 @@ import {
   type OutcomeReasonCode,
 } from "@/lib/followUp";
 import { isTerminalStage } from "@/lib/stages";
-import { isAdmin } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -111,7 +110,7 @@ function getActionEffect(
 }
 
 export async function POST(request: Request) {
-  const member = await requireMember();
+  const member = await requireWriter();
   if ("response" in member) return member.response;
   const { db } = member;
 
@@ -199,8 +198,7 @@ export async function POST(request: Request) {
     // A lead someone else is working can only be taken over or released by an
     // admin (role re-read from the DB, like requireAdmin).
     if ((action === "assign" || action === "unassign") && lead.assignedToId && lead.assignedToId !== actorId) {
-      const user = await db.user.findUnique({ where: { id: actorId }, select: { role: true } });
-      if (!isAdmin(user?.role)) {
+      if (!(await isAdminNow(actorId))) {
         return NextResponse.json(
           { error: "This lead is assigned to someone else. Only an admin can reassign or unassign it." },
           { status: 403 }

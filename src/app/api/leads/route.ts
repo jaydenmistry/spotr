@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { requireMember } from "@/lib/auth";
+import { requireMember, requireWriter } from "@/lib/auth";
 import { demoValuation } from "@/lib/demoCars";
 import { listingFilter } from "@/lib/leadFilters";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
@@ -59,7 +59,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const member = await requireMember();
+  const member = await requireWriter();
   if ("response" in member) return member.response;
   const { db } = member;
 
