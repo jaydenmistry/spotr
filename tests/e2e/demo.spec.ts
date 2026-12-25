@@ -3,10 +3,12 @@ import { test, expect } from "./fixtures";
 
 test.skip(({ theme, isMobile }) => theme !== "dark" || isMobile, "runs once");
 
-/** A stranger with no session, on a network of their own so the demo limit doesn't add up across tests. */
-let visitors = 0;
-async function newVisitor(browser: Browser) {
-  const context = await browser.newContext({ storageState: undefined, reducedMotion: "reduce", extraHTTPHeaders: { "x-forwarded-for": `203.0.113.${++visitors}` } });
+/** Random, so the demo limit doesn't add up across tests or their retries. */
+const newNetwork = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 256)).join(".")}`;
+
+/** A stranger with no session. */
+async function newVisitor(browser: Browser, network = newNetwork()) {
+  const context = await browser.newContext({ storageState: undefined, reducedMotion: "reduce", extraHTTPHeaders: { "x-forwarded-for": network } });
   return context.newPage();
 }
 
@@ -49,13 +51,14 @@ test("demo: explains a price with similar cars, and pulls more listings", async 
 });
 
 test("demo: starting too many explains itself", async ({ browser }) => {
-  const page = await newVisitor(browser);
+  const network = newNetwork();
   for (let count = 0; count < 5; count++) {
-    await page.context().clearCookies();
+    const page = await newVisitor(browser, network);
     await page.goto("/demo");
     await expect(page).toHaveURL(/\/dashboard\/feed$/);
+    await page.context().close();
   }
-  await page.context().clearCookies();
+  const page = await newVisitor(browser, network);
   await page.goto("/demo");
   await expect(page.getByRole("alert").filter({ hasText: "Too many demos" })).toBeVisible();
   await page.context().close();
