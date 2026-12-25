@@ -12,56 +12,57 @@ const DEMO_MESSAGES = 15;
 const ALL_DEMO_MESSAGES = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Gemini models in the order to try them. Flash thinks before it answers by
-// default (https://ai.google.dev/gemini-api/docs/generate-content/thinking),
-// which took 10 to 15 seconds for a one-line text message. The second
-// is an alias that can move to a model without that setting, so it's sent plain.
-const ATTEMPTS = [
-  { model: "models/gemini-3.6-flash", timeoutMs: 10_000, generationConfig: { thinkingConfig: { thinkingLevel: "minimal" } } },
-  { model: "models/gemini-flash-latest", timeoutMs: 25_000, generationConfig: undefined },
+/**
+ * The models to ask, in order. A reply is a line or two of small talk, so
+ * Google's quickest model goes first. 3.6 Flash writes a bit better, but took
+ * 10 to 35 seconds a message when this was measured in December 2026.
+ */
+const MODELS = [
+  { model: "gemini-3.5-flash-lite", timeoutMs: 12_000 },
+  { model: "gemini-3.6-flash", timeoutMs: 30_000 },
 ];
 
-async function callGeminiApi(
-  apiKey: string,
-  systemPrompt: string,
-  conversation: Array<{ role: "user" | "seller"; text: string }>
-) {
-  const contents = conversation.map((msg) => ({
-    role: msg.role === "user" ? "user" : "model",
-    parts: [{ text: msg.text }],
-  }));
+async function askGemini(apiKey: string, model: string, timeoutMs: number, body: string): Promise<string> {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    // Key in a header, not the URL, so it never lands in proxy/access logs.
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`HTTP ${response.status} ${data.error?.message ?? ""}`.trim());
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!text) throw new Error("empty answer");
+  return text;
+}
 
-  let lastError: Error | null = null;
+/**
+ * The simulated seller's next message, or null if no model answered. `timing`
+ * is a Server-Timing header, so a slow or failing model shows up in the
+ * browser's network tab.
+ */
+async function sellerReply(apiKey: string, systemPrompt: string, conversation: Array<{ role: "user" | "seller"; text: string }>) {
+  const body = JSON.stringify({
+    system_instruction: { parts: [{ text: systemPrompt }] },
+    contents: conversation.map(({ role, text }) => ({ role: role === "user" ? "user" : "model", parts: [{ text }] })),
+  });
 
-  for (const { model, timeoutMs, generationConfig } of ATTEMPTS) {
+  const tries: string[] = [];
+  for (const { model, timeoutMs } of MODELS) {
+    const started = Date.now();
+    const note = (result: string) => tries.push(`${model};dur=${Date.now() - started};desc="${result}"`);
     try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent`,
-        {
-          method: "POST",
-          // Key in a header, not the URL, so it never lands in proxy/access logs.
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({ system_instruction: { parts: [{ text: systemPrompt }] }, contents, generationConfig }),
-          signal: AbortSignal.timeout(timeoutMs),
-        }
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error?.message || `HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error("no text in the answer");
-      return text.trim();
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error("Gemini API call failed");
-      console.warn(`Practice chat: ${model} didn't answer: ${lastError.message}`);
+      const reply = await askGemini(apiKey, model, timeoutMs, body);
+      note("ok");
+      return { reply, timing: tries.join(", ") };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown error";
+      note(error instanceof Error && error.name === "TimeoutError" ? "timeout" : (/^HTTP \d+/.exec(message)?.[0] ?? "failed"));
+      console.warn(`Practice chat: ${model} didn't answer: ${message}`);
     }
   }
-
-  throw lastError || new Error("All Gemini models failed to respond");
+  return { reply: null, timing: tries.join(", ") };
 }
 
 export async function GET(request: Request) {
@@ -225,12 +226,10 @@ Guidelines:
 
     // 3. Generate the reply before saving anything, so a failure leaves no
     // half-finished exchange behind and the buyer can just send again.
-    let reply: string;
-    try {
-      reply = await callGeminiApi(GEMINI_API_KEY, systemPrompt, conversation);
-    } catch (aiError) {
-      console.error("Gemini API error:", aiError);
-      return NextResponse.json({ error: "The simulated seller can't reply right now. Please try again in a moment." }, { status: 502 });
+    const { reply, timing } = await sellerReply(GEMINI_API_KEY, systemPrompt, conversation);
+    const headers = { "Server-Timing": timing };
+    if (!reply) {
+      return NextResponse.json({ error: "The simulated seller can't reply right now. Please try again in a moment." }, { status: 503, headers });
     }
 
     // 4. Save both sides together; the explicit times keep their order stable.
@@ -240,11 +239,7 @@ Guidelines:
       db.message.create({ data: { leadId, role: "seller", content: reply, createdAt: new Date(now + 1) } }),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      userMessage,
-      sellerMessage,
-    });
+    return NextResponse.json({ success: true, userMessage, sellerMessage }, { headers });
   } catch (error) {
     console.error("Error in chat POST route:", error);
     return NextResponse.json({ error: "Failed to process chat message" }, { status: 500 });

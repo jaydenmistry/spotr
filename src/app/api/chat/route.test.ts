@@ -114,36 +114,34 @@ describe("Chat API Route (/api/chat)", () => {
     expect(system_instruction.parts[0].text).toContain("You are roleplaying as");
   });
 
-  it("asks for a quick answer and won't wait forever for it", async () => {
-    await send("Hello?");
+  it("asks the quickest model, and won't wait forever for it", async () => {
+    const res = await send("Hello?");
     expect(gemini).toHaveBeenCalledOnce();
     const [url, request] = gemini.mock.calls[0];
-    expect(url).toContain("gemini-3.6-flash");
-    expect(JSON.parse(request.body).generationConfig).toEqual({ thinkingConfig: { thinkingLevel: "minimal" } });
+    expect(url).toContain("/gemini-3.5-flash-lite:generateContent");
     expect(request.signal).toBeInstanceOf(AbortSignal);
+    expect(res.headers.get("server-timing")).toMatch(/^gemini-3\.5-flash-lite;dur=\d+;desc="ok"$/);
   });
 
   it.each([
-    ["refuses the setting", () => Promise.resolve(new Response(JSON.stringify({ error: { message: "Thinking level is not supported" } }), { status: 400 }))],
-    ["takes too long", () => Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError"))],
-    ["answers with nothing", () => Promise.resolve(new Response("{}"))],
-  ])("asks the other model, without the setting, when the first one %s", async (_, first) => {
+    ["refuses", "HTTP 429", () => Promise.resolve(new Response(JSON.stringify({ error: { message: "Quota exceeded" } }), { status: 429 }))],
+    ["takes too long", "timeout", () => Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError"))],
+    ["answers with nothing", "failed", () => Promise.resolve(new Response("{}"))],
+  ])("asks the next model when the first one %s, and says so in the timing", async (_, reason, first) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     gemini.mockImplementationOnce(first);
     const res = await send("Hello?");
     expect((await res.json()).sellerMessage.content).toBe("It's still here. Want to come see it?");
-    expect(gemini.mock.calls[1][0]).toContain("gemini-flash-latest");
-    expect(JSON.parse(gemini.mock.calls[1][1].body)).not.toHaveProperty("generationConfig");
-    expect(warn).toHaveBeenCalledOnce();
+    expect(gemini.mock.calls[1][0]).toContain("/gemini-3.6-flash:generateContent");
+    expect(res.headers.get("server-timing")).toMatch(new RegExp(`^gemini-3\\.5-flash-lite;dur=\\d+;desc="${reason}", gemini-3\\.6-flash;dur=\\d+;desc="ok"$`));
     expect(JSON.stringify(warn.mock.calls)).not.toContain("test-key");
   });
 
   it("reports a failed reply instead of inventing one, and saves nothing", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     gemini.mockResolvedValue(new Response("{}", { status: 500 }));
     const res = await send("Hello?");
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(503);
     expect((await res.json()).error).toMatch(/can't reply right now/);
     expect(prisma.message.create).not.toHaveBeenCalled();
   });
