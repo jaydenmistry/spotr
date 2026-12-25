@@ -57,7 +57,7 @@ describe("GET /api/leads/comparables", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     get.mockRejectedValue(Object.assign(new Error("Request failed with status code 500"), { config: { params: { api_key: "secret-key" } } }));
     const response = await look();
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("secret-key");
     expect(JSON.stringify(log.mock.calls)).not.toContain("secret-key");
   });

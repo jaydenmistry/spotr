@@ -54,6 +54,6 @@ export async function GET(request: Request) {
   } catch (error) {
     // Not the error itself: axios errors carry the request, and with it the API key.
     console.error("Similar car lookup failed:", error instanceof Error ? error.message : "unknown error");
-    return NextResponse.json({ error: "Couldn't look up similar cars right now. Please try again." }, { status: 502 });
+    return NextResponse.json({ error: "Couldn't look up similar cars right now. Please try again." }, { status: 503 });
   }
 }

@@ -24,6 +24,6 @@ export async function POST() {
     return NextResponse.json({ to });
   } catch (error) {
     console.error("Test email failed:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Couldn't reach Resend." }, { status: 502 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Couldn't reach Resend." }, { status: 503 });
   }
 }
