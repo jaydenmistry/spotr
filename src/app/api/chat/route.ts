@@ -12,10 +12,13 @@ const DEMO_MESSAGES = 15;
 const ALL_DEMO_MESSAGES = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Gemini models in fallback order
-const PREFERRED_MODELS = [
-  "models/gemini-3.6-flash",
-  "models/gemini-flash-latest",
+// Gemini models in the order to try them. Flash thinks before it answers by
+// default (https://ai.google.dev/gemini-api/docs/generate-content/thinking),
+// which took 10 to 15 seconds for a one-line text message. The second
+// is an alias that can move to a model without that setting, so it's sent plain.
+const ATTEMPTS = [
+  { model: "models/gemini-3.6-flash", timeoutMs: 10_000, generationConfig: { thinkingConfig: { thinkingLevel: "minimal" } } },
+  { model: "models/gemini-flash-latest", timeoutMs: 25_000, generationConfig: undefined },
 ];
 
 async function callGeminiApi(
@@ -30,7 +33,7 @@ async function callGeminiApi(
 
   let lastError: Error | null = null;
 
-  for (const model of PREFERRED_MODELS) {
+  for (const { model, timeoutMs, generationConfig } of ATTEMPTS) {
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent`,
@@ -38,7 +41,8 @@ async function callGeminiApi(
           method: "POST",
           // Key in a header, not the URL, so it never lands in proxy/access logs.
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({ system_instruction: { parts: [{ text: systemPrompt }] }, contents }),
+          body: JSON.stringify({ system_instruction: { parts: [{ text: systemPrompt }] }, contents, generationConfig }),
+          signal: AbortSignal.timeout(timeoutMs),
         }
       );
 
@@ -49,11 +53,11 @@ async function callGeminiApi(
 
       const data = await response.json();
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        return text.trim();
-      }
+      if (!text) throw new Error("no text in the answer");
+      return text.trim();
     } catch (err) {
       lastError = err instanceof Error ? err : new Error("Gemini API call failed");
+      console.warn(`Practice chat: ${model} didn't answer: ${lastError.message}`);
     }
   }
 
