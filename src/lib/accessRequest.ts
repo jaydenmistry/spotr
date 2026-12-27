@@ -1,3 +1,5 @@
+import { EMAIL_MAX_LENGTH, parseEmail } from "@/lib/email";
+
 /**
  * Validation for public "Request access" submissions. Pure so it can be unit
  * tested and shared by the form (inline errors) and the API (authoritative).
@@ -18,7 +20,7 @@ export type AccessRequestStatus = (typeof ACCESS_REQUEST_STATUSES)[number];
 /** Archived requests are purged after this many days (stated on /privacy). */
 export const ARCHIVE_RETENTION_DAYS = 90;
 
-export const ACCESS_LIMITS = { name: 100, email: 254, dealership: 140, message: 1000 } as const;
+export const ACCESS_LIMITS = { name: 100, email: EMAIL_MAX_LENGTH, dealership: 140, message: 1000 } as const;
 
 export interface AccessRequestInput {
   name: string;
@@ -29,10 +31,6 @@ export interface AccessRequestInput {
 }
 
 export type AccessRequestErrors = Partial<Record<keyof AccessRequestInput, string>>;
-
-// Conservative on purpose: no characters that could add mailto: headers
-// (?, &, quotes, angle brackets) when staff click a stored address.
-const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -57,7 +55,7 @@ export function validateAccessRequest(
   else if (name.length > ACCESS_LIMITS.name) errors.name = `Keep it under ${ACCESS_LIMITS.name} characters.`;
 
   if (!email) errors.email = "Enter your work email.";
-  else if (email.length > ACCESS_LIMITS.email || !EMAIL_PATTERN.test(email)) errors.email = "Enter a valid email address.";
+  else if (!parseEmail(email)) errors.email = "Enter a valid email address.";
 
   if (!dealership) errors.dealership = "Enter your dealership or group.";
   else if (dealership.length > ACCESS_LIMITS.dealership) errors.dealership = `Keep it under ${ACCESS_LIMITS.dealership} characters.`;
