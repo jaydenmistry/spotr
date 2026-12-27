@@ -15,6 +15,7 @@ const APP_PAGES = [
   { name: "pipeline", path: "/dashboard" },
   { name: "inventory", path: "/dashboard/inventory" },
   { name: "buybox", path: "/dashboard/buybox" },
+  { name: "team", path: "/dashboard/team" },
   { name: "requests", path: "/dashboard/requests" },
 ];
 
@@ -26,16 +27,19 @@ for (const { name, path } of PUBLIC_PAGES) {
   });
 }
 
-test("public: login", async ({ browser, theme }) => {
-  // Signed-out context: the shared storage state would redirect away.
-  const context = await browser.newContext({ storageState: undefined, reducedMotion: "reduce" });
-  const page = await context.newPage();
-  await page.addInitScript((value) => localStorage.setItem("spotr-theme", value), theme);
-  await page.goto("/login");
-  await settle(page);
-  await expect(page).toHaveScreenshot("login.png");
-  await context.close();
-});
+// Signed out: the shared storage state would redirect away from login, and
+// change what an invite says.
+for (const { name, path } of [{ name: "login", path: "/login" }, { name: "invite", path: "/invite#e2e-invite" }]) {
+  test(`public: ${name}`, async ({ browser, theme }) => {
+    const context = await browser.newContext({ storageState: undefined, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.addInitScript((value) => localStorage.setItem("spotr-theme", value), theme);
+    await page.goto(path);
+    await settle(page);
+    await expect(page).toHaveScreenshot(`${name}.png`);
+    await context.close();
+  });
+}
 
 test("public: demo", async ({ browser, theme, viewport, isMobile, deviceScaleFactor, userAgent }) => {
   const context = await browser.newContext({

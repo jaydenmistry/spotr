@@ -2,6 +2,7 @@
 // against anything but a throwaway e2e database: rows use E2E- VINs, which
 // are NOT filtered from production lists the way SPOTR- fixtures are, so this
 // must never touch a real database.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 
@@ -41,9 +42,21 @@ await prisma.lead.deleteMany({ where: { vin: { startsWith: "E2E-" } } });
 for (const [index, lead] of leads.entries()) {
   await prisma.lead.create({ data: { ...base, ...lead, vdp_url: `https://example.com/e2e/${index + 1}` } });
 }
+// A teammate who can't sign in ("!" isn't a password hash), working one of the
+// cars, and an invite whose link the suite knows: /invite#e2e-invite.
+const teammate = { email: "morgan@spotr.test", password: "!", role: "member", workspaceId: "default" };
+const { id: morgan } = await prisma.user.upsert({ where: { email: teammate.email }, update: teammate, create: teammate });
+await prisma.lead.updateMany({ where: { vin: "E2E-0003" }, data: { assignedToId: morgan } });
+const invite = { role: "member", invitedBy: "e2e@spotr.test", tokenHash: createHash("sha256").update("e2e-invite").digest("hex"), expiresAt: hoursFromNow(6 * 24 + 1) };
+await prisma.invite.upsert({
+  where: { workspaceId_email: { workspaceId: "default", email: "riley@spotr.test" } },
+  update: invite,
+  create: { workspaceId: "default", email: "riley@spotr.test", ...invite },
+});
+
 await prisma.accessRequest.deleteMany({});
 await prisma.accessRequest.create({
   data: { name: "Dana Reyes", email: "dana@northside.example", dealership: "Northside Auto Group", role: "Used car manager", message: "We focus on late-model trucks and German sports cars." },
 });
-console.log(`seed-e2e: ${leads.length} leads, 1 access request.`);
+console.log(`seed-e2e: ${leads.length} leads, 1 teammate, 1 invite, 1 access request.`);
 await prisma.$disconnect();

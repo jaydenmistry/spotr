@@ -78,8 +78,52 @@ test("signed-out visitors sign in and land where they were headed", async ({ bro
   await context.close();
 });
 
+test("team: an admin invites someone, they join and work, and removing them signs them out", async ({ page, browser }) => {
+  await page.goto("/dashboard/team");
+  await page.getByLabel("Work email").fill("sam@ortizmotors.example");
+  await page.getByRole("button", { name: "Create invite link" }).click();
+  const link = await page.getByRole("textbox", { name: "Invite link" }).inputValue();
+  expect(link).toMatch(/\/invite#[\w-]{43}$/);
+
+  // Someone else's browser, and what it sends: the secret must never be in a URL.
+  const context = await browser.newContext({ storageState: undefined });
+  const urls: string[] = [];
+  context.on("request", (request) => urls.push(request.url()));
+  const sam = await context.newPage();
+  await sam.goto(link);
+  await expect(sam.getByText("e2e@spotr.test")).toBeVisible();
+  await sam.getByLabel("New password").fill("copper-meadow-lantern-7");
+  await sam.getByRole("button", { name: "Join" }).click();
+  await expect(sam).toHaveURL(/\/dashboard\/feed$/);
+  const secret = link.split("#")[1];
+  expect(urls.filter((url) => url.split("#")[0].includes(secret))).toEqual([]);
+
+  // A member sees the team, but not the controls or Spotr's own inbox.
+  await sam.goto("/dashboard/team");
+  await expect(sam.getByText("morgan@spotr.test")).toBeVisible();
+  await expect(sam.getByLabel("Work email")).toHaveCount(0);
+  await expect(sam.getByRole("link", { name: "Access requests" })).toHaveCount(0);
+  expect((await context.request.get("/api/access-requests")).status()).toBe(403);
+
+  // The link is used up.
+  const late = await browser.newContext({ storageState: undefined });
+  const latecomer = await late.newPage();
+  await latecomer.goto(link);
+  await expect(latecomer.getByText("This invite doesn't work anymore.")).toBeVisible();
+  await late.close();
+
+  await page.reload();
+  const row = page.getByRole("listitem").filter({ hasText: "sam@ortizmotors.example" });
+  await row.getByRole("button", { name: /^Remove/ }).click();
+  await row.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await sam.goto("/dashboard/team");
+  await expect(sam).toHaveURL(/\/login/);
+  await context.close();
+});
+
 test("every dashboard page has its own tab title", async ({ page }) => {
-  for (const [path, title] of [["", "Pipeline"], ["/feed", "Opportunity Feed"], ["/inventory", "Inventory"], ["/buybox", "Buy Box"], ["/requests", "Access requests"]]) {
+  for (const [path, title] of [["", "Pipeline"], ["/feed", "Opportunity Feed"], ["/inventory", "Inventory"], ["/buybox", "Buy Box"], ["/team", "Team"], ["/requests", "Access requests"]]) {
     await page.goto(`/dashboard${path}`);
     await expect(page).toHaveTitle(`${title} | Spotr`);
   }
@@ -89,7 +133,7 @@ test("cache headers: pages stay fresh, and nothing missing is remembered", async
   const cacheControl = async (path: string) => (await request.get(path)).headers()["cache-control"];
   // No-Transform keeps Cloudflare from injecting a script the CSP would block,
   // but written in lowercase it would also turn off our own compression.
-  for (const path of ["/", "/privacy", "/login"]) {
+  for (const path of ["/", "/privacy", "/login", "/invite"]) {
     expect(await cacheControl(path)).toMatch(/no-transform/i);
     expect((await request.get(path)).headers()["content-encoding"]).toBe("gzip");
   }
@@ -98,14 +142,14 @@ test("cache headers: pages stay fresh, and nothing missing is remembered", async
   expect(await cacheControl("/photos/ferrari-458-960.webp")).toContain("max-age=2592000");
 });
 
-test("strict CSP: signed-in pages and login run with no policy violations", async ({ page, browser }) => {
+test("strict CSP: signed-in pages, login and invites run with no policy violations", async ({ page, browser }) => {
   const violations: string[] = [];
   const watch = (p: typeof page) =>
     p.on("console", (message) => {
       if (/Content Security Policy/i.test(message.text())) violations.push(`${p.url()}: ${message.text()}`);
     });
   watch(page);
-  for (const path of ["/dashboard", "/dashboard/feed", "/dashboard/inventory", "/dashboard/buybox", "/dashboard/requests"]) {
+  for (const path of ["/dashboard", "/dashboard/feed", "/dashboard/inventory", "/dashboard/buybox", "/dashboard/team", "/dashboard/requests"]) {
     const response = await page.goto(path);
     expect(response?.headers()["content-security-policy"]).toMatch(/'nonce-[^']+'/);
     await page.waitForLoadState("networkidle");
@@ -119,6 +163,8 @@ test("strict CSP: signed-in pages and login run with no policy violations", asyn
   watch(login);
   await login.goto("/login");
   await expect(login.getByLabel("Password")).toBeEditable();
+  expect((await login.goto("/invite#e2e-invite"))?.headers()["content-security-policy"]).toMatch(/'nonce-[^']+'/);
+  await expect(login.getByLabel("New password")).toBeEditable();
   await context.close();
   expect(violations).toEqual([]);
 });
