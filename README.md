@@ -73,6 +73,8 @@ An admin adds someone by making a link and sending it to them. Whoever has that 
 
 Removing someone takes a bit more than deleting their account. It signs them out on their next click and puts their cars back to unassigned, with a note in each car's history. Deals they had in progress stay on the "needs attention" list, so they don't go quiet. If they were an admin, it also cancels every link they made, since otherwise they could've made a spare one and let themselves back in. There are tests for the awkward timing too, like an admin sending one last invite while they're being removed, or two admins removing each other at the same moment.
 
+![The Team page with made-up people. An admin is about to remove someone, and the row says it will sign them out and unassign their five open cars](docs/screenshots/team.webp)
+
 Being an admin only covers your own dealership. Reading the access requests that come in from the public site is a separate permission, and only the setup script can give it out.
 
 ### The landing page runs the real code
