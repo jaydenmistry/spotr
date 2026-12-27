@@ -37,8 +37,8 @@ model User {
   password String
   /// "admin" | "member" (src/lib/roles.ts). Admins manage their workspace's people.
   role     String @default("member")
-  /// Runs Spotr itself: the only accounts that see access requests. Set by the
-  /// seed for ADMIN_EMAIL, and never by anything a dealership's admin can do.
+  /// Runs Spotr itself: the only account that sees access requests. The seed
+  /// gives it to ADMIN_EMAIL and nobody else; nothing in the app can change it.
   operator Boolean @default(false)
   /// Bumped whenever the password changes or the seed locks the account;
   /// sessions issued under an older value are rejected (src/lib/auth.ts).

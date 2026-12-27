@@ -15,8 +15,8 @@ CREATE TABLE "Invite" (
 -- add one column, and there's no need to drop everyone's account for that.
 ALTER TABLE "User" ADD COLUMN "operator" BOOLEAN NOT NULL DEFAULT false;
 
--- Until now every admin could read access requests, so those who can keep that.
--- Admins invited from here on don't get it.
+-- Until now every admin could read access requests, so nobody loses that here.
+-- The seed, which runs next, then narrows it down to ADMIN_EMAIL's account.
 UPDATE "User" SET "operator" = true WHERE "role" = 'admin';
 
 -- CreateIndex
