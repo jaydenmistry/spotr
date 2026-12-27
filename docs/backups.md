@@ -57,6 +57,6 @@ A seller deletion (docs/seller-data-requests.md) removes the rows from `prod.db`
    node -e 'const db = new (require("@prisma/client").PrismaClient)(); db.$transaction([db.user.updateMany({ data: { sessionVersion: { increment: 1 } } }), db.invite.deleteMany()]).then(() => console.log("done"))'
    ```
 
-   Then check the Team page. Anyone removed since the backup has their account back, so remove them again.
+   Then check the Team page. Anyone removed since the backup has their account back, and anyone made a member is an admin again, so redo both.
 5. Re-run every seller deletion recorded after the backup's date (the request log from docs/seller-data-requests.md, step 4). The restored file still has those rows, and their VINs are missing from the suppression list.
 6. Once everything checks out, delete the `prod.db.broken-*` file.

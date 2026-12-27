@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         <li>
           <strong>Account details.</strong> Your sign-in email and a securely hashed password. A session cookie keeps
           you signed in; it is required for the app to work. If a teammate invites you, we store your email address until
-          you join or the invite is cancelled, and for {INVITE_DAYS} days at most.
+          you join, they cancel it, or {INVITE_DAYS} days pass without them making you a new link.
         </li>
         <li>
           <strong>Workspace data.</strong> Vehicle listings from our licensed data provider, and the actions your team
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>The demo.</strong> Trying it creates a temporary workspace of sample cars. We don&apos;t ask who you are, so please don&apos;t
-          type anything personal into it. The workspace is deleted about a day later, and drops out of our backups within about four weeks.
+          type anything personal into it. The workspace is deleted about a day later.
         </li>
       </ul>
 
@@ -79,7 +79,7 @@ export default function PrivacyPage() {
       <p>
         We keep workspace data — including practice-chat history — and account data while your account is active.
         If an admin takes you off a team, your account is deleted straight away, but the team&apos;s record of what you did still
-        shows your email address. Access requests stay on file while we&apos;re in touch; once archived, they&apos;re deleted automatically after{" "}
+        shows your email address. Anything we delete drops out of our backups within about four weeks. Access requests stay on file while we&apos;re in touch; once archived, they&apos;re deleted automatically after{" "}
         {ARCHIVE_RETENTION_DAYS} days. You can ask us to delete your data sooner at any time.
       </p>
 

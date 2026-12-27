@@ -19,7 +19,7 @@ const FAQS = [
   },
   {
     q: "Can my whole team use it?",
-    a: "Yes. An admin invites people with a link and chooses what each one can do. Everyone works from the same cars and buy box, and each car shows who's on it.",
+    a: "Yes. An admin invites people with a link, and makes each one a member or an admin. Everyone works from the same cars and buy box, and you can see who's on each car.",
   },
   {
     q: "Can I try it before talking to anyone?",
