@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
-// Strict CSP for the signed-in app and the login page, sent by src/proxy.ts.
+// Strict CSP for the signed-in app and the pages that take a password (login
+// and invites), sent by src/proxy.ts.
 // Those routes render per request, so Next stamps this nonce on its own
 // scripts and no inline script runs without it ('unsafe-inline' is ignored
 // once a nonce is present). Marketing pages stay static and keep the looser

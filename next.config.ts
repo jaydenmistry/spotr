@@ -12,9 +12,9 @@ function originOf(url: string | undefined): string | null {
 // Production-only CSP for the static marketing pages. Inline scripts stay
 // allowed because their HTML is built ahead of time, so there's no per-request
 // nonce; what this does lock down: third-party script/connect origins,
-// framing, plugins, base-URI hijacks, and cross-origin form posts. The app
-// and login get a strict nonce-based policy from src/proxy.ts instead
-// (src/lib/csp.ts — keep the shared directives in step).
+// framing, plugins, base-URI hijacks, and cross-origin form posts. The app,
+// login and invite pages get a strict nonce-based policy from src/proxy.ts
+// instead (src/lib/csp.ts — keep the shared directives in step).
 const analyticsOrigin = originOf(process.env.NEXT_PUBLIC_ANALYTICS_SRC);
 const sentryOrigin = originOf(process.env.NEXT_PUBLIC_SENTRY_DSN);
 const contentSecurityPolicy = [
@@ -60,14 +60,14 @@ const nextConfig: NextConfig = {
       // Dev needs eval + HMR websockets, so the CSP only ships in production builds.
       ...(process.env.NODE_ENV === "production"
         ? [
-            { source: "/((?!(?:dashboard|login)(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] },
+            { source: "/((?!(?:dashboard|login|invite)(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] },
             // No-Transform stops Cloudflare from adding its analytics script to
             // our pages, which the CSP would block with a console error. The
             // capitals matter: directive names aren't case-sensitive, but Next's
             // gzip step only knows the lowercase one, and skips compression for it.
             // Pages only (nothing with a file extension): files keep Next's own
             // headers, and missing pages are never cached.
-            { source: "/((?!api/|_next/|(?:dashboard|login)(?:/|$)|.*\\.).*)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate, No-Transform" }] },
+            { source: "/((?!api/|_next/|(?:dashboard|login|invite)(?:/|$)|.*\\.).*)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate, No-Transform" }] },
             { source: "/photos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
           ]
         : []),

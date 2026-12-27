@@ -9,5 +9,6 @@ const websiteId = process.env.NEXT_PUBLIC_ANALYTICS_WEBSITE_ID;
 
 export function Analytics() {
   if (!src || !websiteId) return null;
-  return <Script src={src} data-website-id={websiteId} strategy="afterInteractive" />;
+  // Umami records the part after the # unless told not to, and an invite's secret is in there.
+  return <Script src={src} data-website-id={websiteId} data-exclude-hash="true" strategy="afterInteractive" />;
 }

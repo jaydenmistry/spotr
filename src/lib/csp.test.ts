@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { config as proxyConfig } from "@/proxy";
 import { THEME_INIT_SCRIPT_HASH, createNonce, nonceContentSecurityPolicy } from "./csp";
 
 function directives(policy: string) {
@@ -56,10 +57,10 @@ describe("content security policy", () => {
   it("leaves exactly the proxy's routes out of the static policy", async () => {
     const { source } = await staticPolicy();
     const pattern = new RegExp(`^${source}$`);
-    for (const path of ["/", "/privacy", "/request-access", "/loginx", "/dashboards", "/api/health"]) {
+    for (const path of ["/", "/privacy", "/request-access", "/loginx", "/dashboards", "/invited", "/api/health", "/api/invites/open"]) {
       expect(pattern.test(path), path).toBe(true);
     }
-    for (const path of ["/login", "/login/x", "/dashboard", "/dashboard/feed"]) {
+    for (const path of ["/login/x", "/dashboard/feed", ...proxyConfig.matcher.map((route) => route.replace("/:path*", ""))]) {
       expect(pattern.test(path), path).toBe(false);
     }
   });
