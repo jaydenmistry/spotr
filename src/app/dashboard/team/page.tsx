@@ -120,6 +120,7 @@ export default function TeamPage() {
       {
         label: "Remove",
         confirm: { question: `This will ${sentence(["sign them out", `unassign their cars${openCars > 0 ? ` (${openCars} open)` : ""}`, ...cancelsInvites])}.`, label: "Remove" },
+        danger: true,
         movesFocus: true,
         run: () =>
           remove(
@@ -145,6 +146,7 @@ export default function TeamPage() {
     {
       label: "Cancel invite",
       confirm: { question: "Their link will stop working.", label: "Cancel invite" },
+      danger: true,
       movesFocus: true,
       run: async () => {
         const problem = await remove("waiting", () => axios.delete("/api/team/invites", { params: { id } }), `${email} can't join with that link anymore.`);

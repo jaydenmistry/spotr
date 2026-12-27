@@ -11,6 +11,8 @@ export interface RowAction {
   run: () => Promise<string | null>;
   /** Asked first, when it affects more than this row shows. */
   confirm?: { question: string; label: string };
+  /** Takes something away for good, so it's shown in red. */
+  danger?: boolean;
   /** The page moves the keyboard somewhere else when this works, like when the row goes away. */
   movesFocus?: boolean;
 }
@@ -70,7 +72,7 @@ export function TeamRow({ icon, name, tag, detail, actions = [] }: { icon: React
         {asking !== null && question ? (
           <div role="group" aria-label={`${name}: ${question.question}`} className="pop-in" onKeyDown={(event) => event.key === "Escape" && cancel()} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, maxWidth: "100%" }}>
             <span className="t-footnote" style={{ color: "var(--label-body)" }}>{question.question}</span>
-            <button type="button" aria-disabled={busy} onClick={() => void run(asking)} className="btn btn-sm btn-destructive pressable">{question.label}</button>
+            <button type="button" aria-disabled={busy} onClick={() => void run(asking)} className={`btn btn-sm pressable ${actions[asking].danger ? "btn-destructive" : "btn-primary"}`}>{question.label}</button>
             <button ref={cancelRef} type="button" aria-disabled={busy} onClick={cancel} className="btn btn-sm btn-secondary pressable">Cancel</button>
           </div>
         ) : (
@@ -84,8 +86,8 @@ export function TeamRow({ icon, name, tag, detail, actions = [] }: { icon: React
                   aria-disabled={busy}
                   aria-label={`${action.label}: ${name}`}
                   onClick={() => (action.confirm ? setAsking(index) : void run(index))}
-                  className={`btn btn-sm pressable ${index === actions.length - 1 ? "hover-danger" : "btn-secondary"}`}
-                  style={index === actions.length - 1 ? { color: "var(--label-secondary)" } : undefined}
+                  className={`btn btn-sm pressable ${action.danger ? "hover-danger" : "btn-secondary"}`}
+                  style={action.danger ? { color: "var(--label-secondary)" } : undefined}
                 >
                   {action.label}
                 </button>
