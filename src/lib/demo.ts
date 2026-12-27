@@ -2,7 +2,7 @@
 // sample cars, that deletes itself a day later. Server only.
 import type { Prisma } from "@prisma/client";
 import type { Member } from "@/lib/auth";
-import { prisma } from "@/lib/db/prisma";
+import { PATIENT, prisma } from "@/lib/db/prisma";
 import { DEMO_BUY_BOX, DEMO_CARS, demoListing, demoVin, type DemoCar } from "@/lib/demoCars";
 import { buildNextActionDetail, buildNoteDetail, buildOfferDetail, buildOutcomeDetail, buildStageDetail, type OutcomeReasonCode } from "@/lib/followUp";
 import type { Stage } from "@/lib/stages";
@@ -12,8 +12,6 @@ const HOUR_MS = 60 * 60 * 1000;
 export const DEMO_LIFETIME_MS = 24 * HOUR_MS;
 /** Past this many, the oldest make room for new ones, so nobody can lock others out by taking every place. */
 export const MAX_DEMOS = 1000;
-/** Prisma allows 5 seconds by default, which a busy SQLite file could use up waiting its turn. */
-const PATIENT = { maxWait: 10_000, timeout: 15_000 };
 
 /** What happened to a car before the visitor arrived. Times are in hours, so the demo always looks current. */
 interface Story {

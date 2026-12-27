@@ -269,13 +269,34 @@ describe("changing someone's place on the team", () => {
     expect((await openLink(mine)).status).toBe(200);
   });
 
+  it("an admin who's being removed can't slip in one last invite", async () => {
+    // Their request gets past the door while they're still an admin, then holds its body back.
+    let finish!: () => void;
+    const body = new ReadableStream({
+      start(controller) {
+        finish = () => {
+          controller.enqueue(new TextEncoder().encode(JSON.stringify({ email: "spare@north.example", role: "admin" })));
+          controller.close();
+        };
+      },
+    });
+    as("ben");
+    const late = invites.POST(new Request("http://test/api", { method: "POST", body, duplex: "half" } as RequestInit));
+    await vi.waitFor(() => expect(rateLimit).toHaveBeenCalled());
+    as("ada");
+    expect((await remove("ben")).status).toBe(200);
+    finish();
+    expect((await late).status).toBe(403);
+    expect(await prisma.invite.count()).toBe(0);
+  });
+
   it("always leaves an admin, even when two remove each other at once", async () => {
     const from = (id: string, target: string) => {
       getServerSession.mockResolvedValueOnce({ user: { id, email: `${id}@north.example`, workspaceId: "north" } });
       return remove(target);
     };
     const statuses = (await Promise.all([from("ada", "ben"), from("ben", "ada")])).map(({ status }) => status);
-    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    expect(statuses.sort()).toEqual([200, 403]);
     expect(await prisma.user.count({ where: { workspaceId: "north", role: "admin" } })).toBe(1);
   });
 });
