@@ -120,9 +120,11 @@ export interface AttentionEntry {
  *
  * - overdue:      has a next action past due — oldest nextActionAt first
  * - due-soon:     next action due within 48h — earliest nextActionAt first
- * - unscheduled:  no active next action, but watched OR assigned (i.e. the
- *                 buyer already committed to it) — highest opportunity score
- *                 first, then newest listing. Untouched New Leads are excluded.
+ * - unscheduled:  no active next action, but watched, assigned, or already past
+ *                 New Leads (i.e. someone committed to it) — highest opportunity
+ *                 score first, then newest listing. Untouched New Leads are
+ *                 excluded. The stage counts on its own so a deal doesn't go
+ *                 quiet when the person working it leaves the team.
  *
  * Terminal/passed leads never appear — isLeadTerminalForFollowUp is the gate.
  * `scoreOf` supplies the opportunity score for unscheduled ordering (the page
@@ -148,9 +150,9 @@ export function buildNeedsAttention(
       // Genuinely no active next action (never-set or fully cleared). A lead
       // scheduled further than 48h out also reports status "none" but HAS an
       // action, so it's excluded here — it isn't "nothing scheduled". Only
-      // surface if the buyer already committed (watched/assigned); untouched
-      // New Leads stay off the list.
-      if (lead.watchedAt || lead.assignedTo) unscheduled.push(lead);
+      // surface if someone already committed (watched, assigned or moved it
+      // along); untouched New Leads stay off the list.
+      if (lead.watchedAt || lead.assignedTo || lead.stage !== "New Leads") unscheduled.push(lead);
     }
   }
 

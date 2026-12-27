@@ -298,7 +298,7 @@ describe("Pipeline explicit radius filter", () => {
 });
 
 describe("Pipeline result-count copy", () => {
-  // A plain lead is in `visible` but is NOT an attention entry (not watched,
+  // A plain lead is in `visible` but is NOT an attention entry (a New Lead, not watched,
   // not assigned, nothing scheduled), so the two counts genuinely differ —
   // which is exactly the confusion this copy fix removes.
   const overdueWatched = baseLead({
@@ -310,7 +310,7 @@ describe("Pipeline result-count copy", () => {
   });
 
   it("counts rendered attention entries, not the visible-lead total", async () => {
-    mockGets([overdueWatched, baseLead({ id: "p1", listingTitle: "Plain One" }), baseLead({ id: "p2", listingTitle: "Plain Two" })]);
+    mockGets([overdueWatched, baseLead({ id: "p1", listingTitle: "Plain One", stage: "New Leads" }), baseLead({ id: "p2", listingTitle: "Plain Two", stage: "New Leads" })]);
     render(<DashboardPage />);
     // Overdue present → defaults to Needs Attention.
     await screen.findByRole("heading", { name: /^Overdue$/ });
@@ -324,7 +324,7 @@ describe("Pipeline result-count copy", () => {
     mockGets([
       overdueWatched,
       baseLead({ id: "od2", listingTitle: "Overdue Two", watchedAt: pastDue, nextAction: "Call", nextActionAt: pastDue }),
-      baseLead({ id: "p1", listingTitle: "Plain One" }),
+      baseLead({ id: "p1", listingTitle: "Plain One", stage: "New Leads" }),
     ]);
     render(<DashboardPage />);
     await screen.findByRole("heading", { name: /^Overdue$/ });
@@ -333,7 +333,7 @@ describe("Pipeline result-count copy", () => {
 
   it("keeps the N-of-M result count on the Board", async () => {
     const user = userEvent.setup();
-    mockGets([overdueWatched, baseLead({ id: "p1", listingTitle: "Plain One" }), baseLead({ id: "p2", listingTitle: "Plain Two" })]);
+    mockGets([overdueWatched, baseLead({ id: "p1", listingTitle: "Plain One", stage: "New Leads" }), baseLead({ id: "p2", listingTitle: "Plain Two", stage: "New Leads" })]);
     render(<DashboardPage />);
     await user.click(await screen.findByRole("tab", { name: /^Board$/ }));
 
@@ -343,7 +343,7 @@ describe("Pipeline result-count copy", () => {
 
   it("still flags the Board count as filtered when explicit filters are active", async () => {
     const user = userEvent.setup();
-    mockGets([overdueWatched, baseLead({ id: "p1", listingTitle: "Plain One" })]);
+    mockGets([overdueWatched, baseLead({ id: "p1", listingTitle: "Plain One", stage: "New Leads" })]);
     render(<DashboardPage />);
     await user.click(await screen.findByRole("tab", { name: /^Board$/ }));
     await user.click(screen.getByRole("button", { name: /^Watched$/ }));
@@ -381,7 +381,7 @@ describe("Pipeline result-count copy", () => {
   it("falls back to the empty state with no misleading total when nothing needs attention", async () => {
     const user = userEvent.setup();
     // No follow-ups and nothing watched/assigned → zero attention entries.
-    mockGets([baseLead({ id: "p1", listingTitle: "Plain One" }), baseLead({ id: "p2", listingTitle: "Plain Two" })]);
+    mockGets([baseLead({ id: "p1", listingTitle: "Plain One", stage: "New Leads" }), baseLead({ id: "p2", listingTitle: "Plain Two", stage: "New Leads" })]);
     render(<DashboardPage />);
     // Nothing overdue/due-soon → defaults to Board; switch across manually.
     await user.click(await screen.findByRole("tab", { name: /needs attention/i }));
@@ -441,7 +441,7 @@ describe("Pipeline follow-up toggle", () => {
     const user = userEvent.setup();
     mockGets([
       baseLead({ id: "od", listingTitle: "Overdue Lead", nextAction: "a", nextActionAt: pastDue }),
-      baseLead({ id: "plain", listingTitle: "Plain Lead" }),
+      baseLead({ id: "plain", listingTitle: "Plain Lead", stage: "New Leads" }),
     ]);
     render(<DashboardPage />);
     // Board, so an untouched lead is renderable (Needs Attention correctly
@@ -462,7 +462,7 @@ describe("Pipeline follow-up toggle", () => {
     const user = userEvent.setup();
     mockGets([
       baseLead({ id: "ds", listingTitle: "Due Soon Lead", nextAction: "a", nextActionAt: dueSoon }),
-      baseLead({ id: "plain", listingTitle: "Plain Lead" }),
+      baseLead({ id: "plain", listingTitle: "Plain Lead", stage: "New Leads" }),
     ]);
     render(<DashboardPage />);
     await user.click(await screen.findByRole("tab", { name: /^Board$/ }));
@@ -499,7 +499,7 @@ describe("Pipeline count consistency", () => {
       baseLead({ id: "o1", listingTitle: "Overdue One", stage: "Contacted", nextAction: "a", nextActionAt: pastDue }),
       baseLead({ id: "o2", listingTitle: "Overdue Two", stage: "Appraisal", nextAction: "b", nextActionAt: pastDue }),
       baseLead({ id: "ds", listingTitle: "Due Soon One", nextAction: "c", nextActionAt: dueSoon }),
-      baseLead({ id: "plain", listingTitle: "Plain Lead" }),
+      baseLead({ id: "plain", listingTitle: "Plain Lead", stage: "New Leads" }),
       // Terminal + passed leads must never be counted as active/overdue.
       baseLead({ id: "lost", listingTitle: "Lost Lead", stage: "Lost", nextAction: "d", nextActionAt: pastDue }),
       baseLead({ id: "passed", listingTitle: "Passed Lead", passedAt: pastDue, nextAction: "e", nextActionAt: pastDue }),
@@ -535,7 +535,7 @@ describe("Pipeline count consistency", () => {
     mockGets([
       baseLead({ id: "o1", listingTitle: "Overdue One", nextAction: "a", nextActionAt: pastDue }),
       baseLead({ id: "ds", listingTitle: "Due Soon One", nextAction: "c", nextActionAt: dueSoon }),
-      baseLead({ id: "plain", listingTitle: "Plain Lead" }),
+      baseLead({ id: "plain", listingTitle: "Plain Lead", stage: "New Leads" }),
     ]);
     render(<DashboardPage />);
     await screen.findByRole("button", { name: /^Overdue: \d+/ });
@@ -574,7 +574,7 @@ describe("Pipeline count consistency", () => {
     const user = userEvent.setup();
     mockGets([
       baseLead({ id: "o1", listingTitle: "Overdue One", nextAction: "a", nextActionAt: pastDue }),
-      baseLead({ id: "plain", listingTitle: "Plain Lead" }),
+      baseLead({ id: "plain", listingTitle: "Plain Lead", stage: "New Leads" }),
     ]);
     render(<DashboardPage />);
     await screen.findByRole("button", { name: /^Overdue: \d+/ });

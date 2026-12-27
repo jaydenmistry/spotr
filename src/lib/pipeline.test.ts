@@ -138,8 +138,13 @@ describe("buildNeedsAttention", () => {
     expect(result.map((e) => e.lead.id)).toEqual(["high", "mid-newer", "mid-older", "low"]);
   });
 
-  it("excludes untouched leads that are neither watched nor assigned", () => {
-    const leads = [lead({ id: "untouched" })]; // no next action, not watched, not assigned
+  it("keeps a deal in progress even when nobody is on it, like after someone leaves the team", () => {
+    const leads = [lead({ id: "orphaned", stage: "Offer Made" }), lead({ id: "scheduled", stage: "Contacted", nextAction: "call", nextActionAt: hoursFromNow(72) })];
+    expect(buildNeedsAttention(leads, () => 50, NOW).map(({ lead: { id }, group }) => [id, group])).toEqual([["orphaned", "unscheduled"]]);
+  });
+
+  it("excludes untouched New Leads that are neither watched nor assigned", () => {
+    const leads = [lead({ id: "untouched", stage: "New Leads" })]; // no next action, not watched, not assigned
     expect(buildNeedsAttention(leads, noScore, NOW)).toEqual([]);
   });
 

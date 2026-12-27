@@ -75,7 +75,7 @@ export default function NeedsAttentionList({
         icon={CheckCircle2}
         tone="var(--green)"
         title="Nothing needs attention"
-        body="No overdue or due-soon follow-ups, and every watched or assigned lead has a next step. Switch to Board to keep working the pipeline."
+        body="No overdue or due-soon follow-ups, and every car someone's working has a next step. Switch to Board to keep working the pipeline."
       />
     );
   }
@@ -187,7 +187,7 @@ export default function NeedsAttentionList({
                   ) : (
                     <>
                       No next action · {formatDistance(lead.distanceMiles)}
-                      {lead.assignedTo ? " · assigned" : lead.watchedAt ? " · watching" : ""}
+                      {lead.assignedTo ? " · assigned" : lead.watchedAt ? " · watching" : " · nobody on it"}
                     </>
                   )}
                 </p>
