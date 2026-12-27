@@ -24,6 +24,7 @@ model Workspace {
   createdAt DateTime  @default(now())
   expiresAt DateTime?
   users     User[]
+  invites   Invite[]
   leads     Lead[]
   buyBox    BuyBox?
 
@@ -34,8 +35,11 @@ model User {
   id       String @id @default(cuid())
   email    String @unique
   password String
-  /// "admin" | "member" (src/lib/roles.ts). Only admins review access requests.
+  /// "admin" | "member" (src/lib/roles.ts). Admins manage their workspace's people.
   role     String @default("member")
+  /// Runs Spotr itself: the only accounts that see access requests. Set by the
+  /// seed for ADMIN_EMAIL, and never by anything a dealership's admin can do.
+  operator Boolean @default(false)
   /// Bumped whenever the password changes or the seed locks the account;
   /// sessions issued under an older value are rejected (src/lib/auth.ts).
   sessionVersion Int @default(0)
@@ -44,6 +48,26 @@ model User {
   assignedLeads  Lead[]
 
   @@index([workspaceId])
+}
+
+// A link that lets one person join a workspace, once. The token in it is never
+// stored, only its hash, so a copy of the database can't be used to get in.
+// Deleted when it's used, cancelled, or expired (src/lib/team.ts).
+model Invite {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  email       String
+  role        String    @default("member")
+  tokenHash   String    @unique
+  // The admin's email when they sent it: a label for the invite, not a key.
+  invitedBy   String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+
+  // Inviting someone again replaces their last link.
+  @@unique([workspaceId, email])
+  @@index([expiresAt])
 }
 
 // Dealership acquisition criteria: at most one row per workspace, whose id is
