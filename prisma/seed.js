@@ -21,8 +21,10 @@ const OWNER = { role: 'admin', operator: true };
 /**
  * Replaces the password of an owner's account using one of `passwords` with a
  * random hash and bumps sessionVersion, which also signs out its sessions.
- * Whoever got in may have made themselves an invite, so those go too. Everyone
- * else chose their password through an invite, which already refuses weak ones.
+ * Whoever got in may have made themselves an invite, so those go too. Only
+ * owners are checked, because each one takes a while and a team can be large:
+ * anyone who joined by invite had to pick a good password, and accounts from
+ * before invites were checked on every start until then.
  */
 async function lockOwnersUsing(passwords, email) {
   const owners = { OR: [{ operator: true }, ...(email ? [{ email }] : [])] };

@@ -95,9 +95,11 @@ export function createInvite(admin: Member, email: string, role: Role, now = new
   });
 }
 
-export async function cancelInvite({ db }: Member, id: string) {
-  const { count } = await db.invite.deleteMany({ where: { id } });
-  if (count === 0) throw new TeamError("That invite is gone. They may have just joined.", 404);
+export function cancelInvite(admin: Member, id: string) {
+  return asAdmin(admin, async (tx) => {
+    const { count } = await tx.invite.deleteMany({ where: { id } });
+    if (count === 0) throw new TeamError("That invite is gone. They may have just joined.", 404);
+  });
 }
 
 /** The one lookup that can't be limited to a workspace: whoever holds the link isn't signed in to one yet. */
