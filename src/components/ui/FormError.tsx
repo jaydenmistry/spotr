@@ -17,7 +17,7 @@ export function FormError({ id, message }: { id?: string; message?: string | nul
           transition={spring.snappy}
           style={{ overflow: "hidden", fontSize: 13, fontWeight: 500, color: "var(--red)" }}
         >
-          <span style={{ display: "block", padding: "10px 14px", borderRadius: "var(--radius-md)", background: "rgba(var(--red-rgb), 0.1)" }}>{message}</span>
+          <span style={{ display: "block", overflowWrap: "anywhere", padding: "10px 14px", borderRadius: "var(--radius-md)", background: "rgba(var(--red-rgb), 0.1)" }}>{message}</span>
         </motion.p>
       )}
     </AnimatePresence>

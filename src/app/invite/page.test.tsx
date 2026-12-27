@@ -40,7 +40,7 @@ describe("InvitePage", () => {
   it("shows who invited them, sets a password and signs them in", async () => {
     render(<InvitePage />);
     expect(await screen.findByText("ada@north.example")).toBeTruthy();
-    expect(screen.getByText(/You'll join as a member/)).toBeTruthy();
+    expect(screen.getByText("You'll join as a member. Members can claim and work any car, pull listings, and change the buy box.")).toBeTruthy();
     const email = screen.getByLabelText("Email") as HTMLInputElement;
     expect([email.value, email.readOnly]).toEqual(["dee@north.example", true]);
 
@@ -61,14 +61,14 @@ describe("InvitePage", () => {
     const input = await screen.findByLabelText("New password");
     await userEvent.type(input, "short");
     await userEvent.click(screen.getByRole("button", { name: "Join" }));
-    expect(screen.getByRole("alert").textContent).toBe("Your password must be at least 12 characters.");
+    expect(screen.getByText("Your password must be at least 12 characters.").getAttribute("aria-live")).toBe("polite");
     expect(document.activeElement).toBe(input);
     expect(post).toHaveBeenCalledTimes(1);
 
     await userEvent.clear(input);
     await userEvent.type(input, PASSWORD);
     await userEvent.click(screen.getByRole("button", { name: "Join" }));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Your password is a common password."));
+    await screen.findByText("Your password is a common password.");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(signIn).not.toHaveBeenCalled();
   });
@@ -79,6 +79,8 @@ describe("InvitePage", () => {
     expect(input.type).toBe("password");
     await userEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(input.type).toBe("text");
+    await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(input.type).toBe("password");
   });
 
   it("says when a link is used up, and when part of it is missing", async () => {
@@ -100,7 +102,7 @@ describe("InvitePage", () => {
     server({ open });
     render(<InvitePage />);
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText("New password")).toBeTruthy();
+    expect(document.activeElement).toBe(await screen.findByLabelText("New password"));
   });
 
   it("points someone who already has an account to the login page", async () => {

@@ -74,7 +74,7 @@ export function AuthHeading({ title, children }: { title: string; children: Reac
   return (
     <>
       <h1 className="t-title1" style={{ color: "var(--label)", textAlign: "center" }}>{title}</h1>
-      <p className="t-subhead" style={{ color: "var(--label-secondary)", textAlign: "center", marginTop: 6, marginBottom: 26, textWrap: "balance" }}>{children}</p>
+      <p className="t-subhead" style={{ color: "var(--label-secondary)", textAlign: "center", marginTop: 6, marginBottom: 26, textWrap: "balance", overflowWrap: "anywhere" }}>{children}</p>
     </>
   );
 }

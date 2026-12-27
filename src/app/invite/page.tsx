@@ -27,7 +27,8 @@ export default function InvitePage() {
 
 function Checking() {
   return (
-    <div role="status" aria-label="Checking your invite" style={{ minHeight: 372 }}>
+    <div role="status" style={{ minHeight: 372 }}>
+      <span className="sr-only">Checking your invite</span>
       <div className="skeleton" style={{ width: 210, height: 30, margin: "2px auto 12px" }} />
       <div className="skeleton" style={{ width: 260, height: 16, margin: "0 auto 52px" }} />
       {[0, 1].map((i) => <div key={i} className="skeleton" style={{ height: 44, marginBottom: 38 }} />)}
@@ -76,7 +77,7 @@ function Invite({ token }: { token: string }) {
   };
 
   if (problem) return <ProblemNote {...problem} onRetry={retry} />;
-  return invite ? <JoinForm token={token} invite={invite} onProblem={setProblem} /> : <Checking />;
+  return invite ? <JoinForm token={token} invite={invite} onProblem={setProblem} afterRetry={attempt > 0} /> : <Checking />;
 }
 
 function ProblemNote({ title, message, next, onRetry }: Problem & { onRetry: () => void }) {
@@ -101,7 +102,7 @@ function ProblemNote({ title, message, next, onRetry }: Problem & { onRetry: () 
   );
 }
 
-function JoinForm({ token, invite, onProblem }: { token: string; invite: InviteDetails; onProblem: (problem: Problem) => void }) {
+function JoinForm({ token, invite, onProblem, afterRetry }: { token: string; invite: InviteDetails; onProblem: (problem: Problem) => void; afterRetry: boolean }) {
   const viewer = useSession().data?.user;
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -109,6 +110,11 @@ function JoinForm({ token, invite, onProblem }: { token: string; invite: InviteD
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // "Try again" is gone once this shows up, so the keyboard needs somewhere to be.
+  useEffect(() => {
+    if (afterRetry) inputRef.current?.focus();
+  }, [afterRetry]);
 
   const rejectPassword = (message: string) => {
     setPasswordError(message);
@@ -130,7 +136,9 @@ function JoinForm({ token, invite, onProblem }: { token: string; invite: InviteD
       const problem = problemFrom(failure);
       // The link is no use anymore. Anything else can be fixed right here.
       if (problem.next !== "retry") return onProblem(problem);
-      return axios.isAxiosError(failure) && failure.response?.status === 400 ? rejectPassword(problem.message) : setError(problem.message);
+      if (axios.isAxiosError(failure) && failure.response?.status === 400) return rejectPassword(problem.message);
+      setError(problem.message);
+      return inputRef.current?.focus();
     }
     // The account exists now, so anything that stops this sign-in is for the login page to explain.
     const result = await signIn("credentials", { email: invite.email, password, redirect: false }).catch(() => null);
@@ -167,8 +175,7 @@ function JoinForm({ token, invite, onProblem }: { token: string; invite: InviteD
             trailing={
               <button
                 type="button"
-                aria-pressed={visible}
-                aria-label="Show password"
+                aria-label={visible ? "Hide password" : "Show password"}
                 onClick={() => setVisible((shown) => !shown)}
                 className="btn btn-sm btn-plain pressable"
                 style={{ position: "absolute", right: 7, bottom: 7 }}
@@ -177,7 +184,7 @@ function JoinForm({ token, invite, onProblem }: { token: string; invite: InviteD
               </button>
             }
           />
-          <p id="password-help" role={passwordError ? "alert" : undefined} style={{ marginTop: 6, fontSize: 12, color: passwordError ? "var(--red)" : "var(--label-secondary)" }}>
+          <p id="password-help" aria-live="polite" style={{ marginTop: 6, fontSize: 12, color: passwordError ? "var(--red)" : "var(--label-secondary)" }}>
             {passwordError ?? "At least 12 characters. A few unrelated words work well."}
           </p>
         </div>
@@ -187,7 +194,7 @@ function JoinForm({ token, invite, onProblem }: { token: string; invite: InviteD
         </SubmitButton>
       </form>
 
-      <p style={{ marginTop: 18, fontSize: 13, color: "var(--label-secondary)", textAlign: "center", textWrap: "balance" }}>
+      <p style={{ marginTop: 18, fontSize: 13, color: "var(--label-secondary)", textAlign: "center", textWrap: "balance", overflowWrap: "anywhere" }}>
         {viewer
           ? `You're signed in ${viewer.demo ? "to the demo" : `as ${viewer.email}`}. Joining signs you in as ${invite.email} instead.`
           : `You'll join as ${invite.role === "admin" ? "an admin" : "a member"}. ${ROLE_INFO[invite.role].about}`}
