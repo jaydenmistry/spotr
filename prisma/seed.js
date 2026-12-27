@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
-const { adminPasswordProblem } = require('./passwordPolicy');
+const { passwordProblem } = require('./passwordPolicy');
 
 const prisma = new PrismaClient();
 
@@ -15,6 +15,11 @@ const LEAKED_PASSWORDS = ['password'];
 // visitors' accounts have no usable password and aren't this script's business.
 const WORKSPACE_ID = 'default';
 const TEAM_ACCOUNTS = { workspace: { kind: 'team' } };
+
+// What ADMIN_EMAIL's account always is: an admin of its own workspace, and the
+// one that runs Spotr. This script is the only thing that ever sets `operator`.
+const OWNER = { role: 'admin', operator: true };
+const isOwner = (user) => user.role === OWNER.role && user.operator;
 
 /**
  * Replaces the password of any account using one of `passwords` with a random
@@ -40,7 +45,7 @@ async function lockAccountsUsing(passwords) {
 async function main() {
   const email = process.env.ADMIN_EMAIL?.toLowerCase().trim();
   const password = process.env.ADMIN_PASSWORD;
-  const problem = password ? adminPasswordProblem(password, email) : null;
+  const problem = password ? passwordProblem(password, email) : null;
 
   // Runs before anything else so a missing or weak env can't skip it.
   await lockAccountsUsing(problem ? [...LEAKED_PASSWORDS, password] : LEAKED_PASSWORDS);
@@ -50,28 +55,23 @@ async function main() {
     return;
   }
 
-  const others = await prisma.user.count({ where: { ...TEAM_ACCOUNTS, email: { not: email } } });
-  if (others > 0) {
-    console.warn(`${others} other account(s) exist besides ${email}; they keep their current role and password.`);
-  }
-
   const existing = await prisma.user.findUnique({ where: { email } });
 
   if (problem) {
     // Don't crash the container: the public site should stay up. The account
     // was locked above if it was on this password.
     console.error(`ADMIN_PASSWORD ${problem}. Admin password not updated.`);
-    // ADMIN_EMAIL is the trust root for the admin role, independent of the password.
-    if (existing && existing.role !== 'admin') {
-      await prisma.user.update({ where: { email }, data: { role: 'admin' } });
+    // ADMIN_EMAIL is the trust root for who runs Spotr, independent of the password.
+    if (existing && !isOwner(existing)) {
+      await prisma.user.update({ where: { email }, data: OWNER });
       console.log(`${email} set to admin.`);
     }
     return;
   }
 
   if (existing && (await bcrypt.compare(password, existing.password))) {
-    if (existing.role !== 'admin') {
-      await prisma.user.update({ where: { email }, data: { role: 'admin' } });
+    if (!isOwner(existing)) {
+      await prisma.user.update({ where: { email }, data: OWNER });
       console.log(`${email} set to admin.`);
     } else {
       console.log(`Admin user ${email} already up to date.`);
@@ -84,8 +84,8 @@ async function main() {
   await prisma.user.upsert({
     where: { email },
     // A new password signs out every existing session for this account.
-    update: { password: hashed, role: 'admin', sessionVersion: { increment: 1 } },
-    create: { email, password: hashed, role: 'admin', workspaceId: WORKSPACE_ID },
+    update: { password: hashed, ...OWNER, sessionVersion: { increment: 1 } },
+    create: { email, password: hashed, ...OWNER, workspaceId: WORKSPACE_ID },
   });
   console.log(`Admin user ${email} ${existing ? 'updated' : 'created'}.`);
 }

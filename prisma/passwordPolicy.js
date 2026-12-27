@@ -1,5 +1,6 @@
-// Admin password policy, shared by prisma/seed.js (plain Node at container
-// start, so this stays CommonJS with no dependencies).
+// Password policy for every account. The seed uses it for ADMIN_PASSWORD (plain
+// Node at container start, so this stays CommonJS with no dependencies), and
+// the invite page and its API use it through src/lib/invite.ts.
 
 const MIN_LENGTH = 12;
 const MIN_UNIQUE_CHARACTERS = 5;
@@ -25,8 +26,8 @@ function normalize(password) {
   return password.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/[0-9]+$/, "");
 }
 
-/** Returns why `password` is too weak for the admin account, or null if it's acceptable. */
-function adminPasswordProblem(password, email) {
+/** Returns why `password` is too weak for `email`'s account, or null if it's acceptable. Reads on from "Your password". */
+function passwordProblem(password, email) {
   if (typeof password !== "string" || password.length < MIN_LENGTH) {
     return `must be at least ${MIN_LENGTH} characters`;
   }
@@ -44,9 +45,9 @@ function adminPasswordProblem(password, email) {
   const lowered = password.toLowerCase();
   const localPart = (email || "").toLowerCase().split("@")[0];
   if (localPart.length >= 4 && lowered.includes(localPart)) {
-    return "must not contain the admin email's username";
+    return "can't include the part of your email before the @";
   }
   return null;
 }
 
-module.exports = { adminPasswordProblem, MIN_LENGTH };
+module.exports = { passwordProblem, MIN_LENGTH };
