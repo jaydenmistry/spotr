@@ -152,6 +152,9 @@ describe("workspaceDb", () => {
     expect(await south.user.findUnique({ where: { email: "north@example.com" } })).toBeNull();
     await expect(south.user.update({ where: { id: "user-north" }, data: { role: "admin" } })).rejects.toThrow();
     await expect(south.user.delete({ where: { id: "user-north" } })).rejects.toThrow();
+    // Their car can't be taken from the person's side either.
+    await expect(south.user.update({ where: { id: "user-south" }, data: { assignedLeads: { connect: { id: "lead-north" } } } })).rejects.toThrow(/from its own side/);
+    expect(await south.user.count({ where: { assignedLeads: { none: { stage: "Lost" } } } })).toBe(1);
     const invite = { email: "new@example.com", tokenHash: "hash", invitedBy: "south@example.com", expiresAt: new Date(Date.now() + 60_000) };
     const made = await south.invite.create({ data: { ...invite, workspaceId: "north" } });
     expect(made.workspaceId).toBe("south");

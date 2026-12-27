@@ -18,6 +18,10 @@ export function workspaceDb(workspaceId: string) {
   const owned = (key: "workspaceId" | "id") => ({ operation, args, query }: Call) => {
     const scoped = { ...(args as Args) };
     const mark = (row: unknown) => ({ ...(row as Args), [key]: workspaceId });
+    // Assigning a lead from the person's side would skip the check that it's one of ours.
+    if ([scoped.data, scoped.create, scoped.update].flat().some((row) => (row as Args | undefined)?.assignedLeads)) {
+      throw new Error("Assign a lead from its own side, with assignee.connect");
+    }
     if (operation.startsWith("create")) {
       scoped.data = Array.isArray(scoped.data) ? scoped.data.map(mark) : mark(scoped.data);
     } else {
