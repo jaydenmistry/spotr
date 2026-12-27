@@ -1,11 +1,12 @@
 import type { Role } from "@/lib/roles";
 
-// The role rides in the JWT for UI hints (e.g. hiding admin-only nav) and is
-// refreshed from the database on every session check (src/lib/auth.ts);
-// admin-only routes re-check it with requireAdmin().
+// The role and operator flag ride in the JWT for UI hints (e.g. hiding nav) and
+// are refreshed from the database on every session check (src/lib/auth.ts);
+// routes re-check them with requireAdmin() and requireOperator().
 declare module "next-auth" {
   interface User {
     role?: Role;
+    operator?: boolean;
     sessionVersion?: number;
     workspaceId?: string;
   }
@@ -17,6 +18,8 @@ declare module "next-auth" {
       email?: string | null;
       image?: string | null;
       role?: Role;
+      /** Runs Spotr itself, so sees access requests (User.operator). */
+      operator?: boolean;
       workspaceId?: string;
       /** Signed in to the public demo rather than a dealership's workspace. */
       demo?: boolean;
@@ -27,6 +30,7 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     role?: Role;
+    operator?: boolean;
     sessionVersion?: number;
     workspaceId?: string;
     demo?: boolean;

@@ -160,8 +160,8 @@ export default function AccessRequestsPage() {
       {error === "forbidden" ? (
         <EmptyState
           icon={Lock}
-          title="Admins only"
-          body="Access requests include prospects' contact details, so only admins can see them. Ask an admin if you need access."
+          title="Only for the people who run Spotr"
+          body="Access requests include other dealers' contact details, so a dealership's own admins can't see them."
         />
       ) : error ? (
         <EmptyState

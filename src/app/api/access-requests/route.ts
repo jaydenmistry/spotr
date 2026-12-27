@@ -1,19 +1,19 @@
 import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireOperator } from "@/lib/auth";
+import { readJsonBody } from "@/lib/jsonBody";
 import { notifyAccessRequest } from "@/lib/notify";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { ARCHIVE_RETENTION_DAYS, isAccessRequestStatus, validateAccessRequest } from "@/lib/accessRequest";
 
 export const dynamic = "force-dynamic";
 
-const MAX_BODY_BYTES = 8 * 1024;
 const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const ID_MAX_LENGTH = 64;
 
 // POST is public (the marketing site's "Request access" form). GET, PATCH and
-// DELETE expose prospects' contact details, so they're admin-only. Once
-// multi-tenancy lands this becomes a platform-admin role, not a tenant one.
+// DELETE expose prospects' contact details, so they're for whoever runs Spotr,
+// not for a dealership's admins.
 export async function POST(request: Request) {
   const ip = clientIp(request.headers);
   // Per-IP limit plus a global ceiling, so rotating IPs can't flood the table.
@@ -21,25 +21,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
   }
 
-  const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (declaredLength > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: "Request too large" }, { status: 413 });
-  }
-
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (raw.length > MAX_BODY_BYTES) {
-      return NextResponse.json({ error: "Request too large" }, { status: 413 });
-    }
-    body = JSON.parse(raw);
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const read = await readJsonBody(request);
+  if ("response" in read) return read.response;
+  const { body } = read;
 
   // Honeypot: a field humans never see. Bots that fill it get a normal
   // success response and nothing is stored.
-  const honeypot = (body as Record<string, unknown> | null)?.website;
+  const honeypot = body.website;
   if (typeof honeypot === "string" && honeypot.trim() !== "") {
     return NextResponse.json({ ok: true }, { status: 201 });
   }
@@ -69,8 +57,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
-  const admin = await requireAdmin();
-  if ("response" in admin) return admin.response;
+  const operator = await requireOperator();
+  if ("response" in operator) return operator.response;
 
   try {
     // Retention: archived requests older than the window are deleted.
@@ -90,8 +78,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const admin = await requireAdmin();
-  if ("response" in admin) return admin.response;
+  const operator = await requireOperator();
+  if ("response" in operator) return operator.response;
 
   let body: unknown;
   try {
@@ -115,8 +103,8 @@ export async function PATCH(request: Request) {
 
 /** Permanent deletion — honors "delete my data" requests from prospects. */
 export async function DELETE(request: Request) {
-  const admin = await requireAdmin();
-  if ("response" in admin) return admin.response;
+  const operator = await requireOperator();
+  if ("response" in operator) return operator.response;
 
   const id = new URL(request.url).searchParams.get("id");
   if (!isValidId(id)) {

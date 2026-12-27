@@ -9,7 +9,7 @@ vi.mock("@/lib/db/prisma", () => ({
 
 import { authOptions } from "./auth";
 
-const jwt = (token: JWT, user?: { id: string; role?: "admin" | "member"; sessionVersion?: number }) =>
+const jwt = (token: JWT, user?: { id: string; role?: "admin" | "member"; operator?: boolean; sessionVersion?: number }) =>
   authOptions.callbacks!.jwt!({ token, user, account: null } as any);
 
 beforeEach(() => findUnique.mockReset());
@@ -34,17 +34,17 @@ describe("sign-in", () => {
 });
 
 describe("jwt callback", () => {
-  it("stamps role and sessionVersion at sign-in without a lookup", async () => {
-    const token = await jwt({ sub: "u1" }, { id: "u1", role: "admin", sessionVersion: 3 });
-    expect(token).toMatchObject({ role: "admin", sessionVersion: 3 });
+  it("stamps role, operator and sessionVersion at sign-in without a lookup", async () => {
+    const token = await jwt({ sub: "u1" }, { id: "u1", role: "admin", operator: true, sessionVersion: 3 });
+    expect(token).toMatchObject({ role: "admin", operator: true, sessionVersion: 3 });
     expect(findUnique).not.toHaveBeenCalled();
   });
 
-  it("refreshes the role from the database on later checks", async () => {
-    findUnique.mockResolvedValue({ role: "member", sessionVersion: 3, workspaceId: "w1", workspace: { kind: "team", expiresAt: null } });
-    const token = await jwt({ sub: "u1", role: "admin", sessionVersion: 3 });
-    expect(findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { role: true, sessionVersion: true, workspaceId: true, workspace: { select: { kind: true, expiresAt: true } } } });
-    expect(token.role).toBe("member");
+  it("refreshes the role and operator flag from the database on later checks", async () => {
+    findUnique.mockResolvedValue({ role: "member", operator: false, sessionVersion: 3, workspaceId: "w1", workspace: { kind: "team", expiresAt: null } });
+    const token = await jwt({ sub: "u1", role: "admin", operator: true, sessionVersion: 3 });
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { role: true, operator: true, sessionVersion: true, workspaceId: true, workspace: { select: { kind: true, expiresAt: true } } } });
+    expect(token).toMatchObject({ role: "member", operator: false });
   });
 
   it("signs a demo visitor out once their workspace expires", async () => {

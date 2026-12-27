@@ -4,7 +4,7 @@ import { useSession, signOut } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { motion } from "motion/react";
-import { Crosshair, Inbox, LayoutGrid, LogOut, Package, Radar, Search, type LucideIcon } from "lucide-react";
+import { Crosshair, Inbox, LayoutGrid, LogOut, Package, Radar, Search, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { SpotrLogo } from "@/components/ui/SpotrLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -12,7 +12,7 @@ import { DemoBanner } from "@/components/dashboard/DemoBanner";
 import { CommandPaletteProvider, useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { Kbd, usePaletteShortcutLabel } from "@/components/ui/Kbd";
 import { spring } from "@/lib/motion";
-import { isAdmin, isAdminOnlyPath } from "@/lib/roles";
+import { isOperatorOnlyPath } from "@/lib/roles";
 
 interface NavItem {
   href: string;
@@ -38,15 +38,16 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Team",
-    items: [{ href: "/dashboard/requests", icon: Inbox, label: "Access requests", short: "Requests" }],
+    title: "Workspace",
+    items: [
+      { href: "/dashboard/team", icon: Users, label: "Team", short: "Team" },
+      { href: "/dashboard/requests", icon: Inbox, label: "Access requests", short: "Requests" },
+    ],
   },
 ];
 
-function navSectionsFor(admin: boolean) {
-  return NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((item) => admin || !isAdminOnlyPath(item.href)) })).filter(
-    (section) => section.items.length > 0
-  );
+function navSectionsFor(operator: boolean) {
+  return NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((item) => operator || !isOperatorOnlyPath(item.href)) }));
 }
 
 function isActive(pathname: string, href: string) {
@@ -169,7 +170,7 @@ function PaletteButton() {
   );
 }
 
-function Sidebar({ pathname, name, admin }: { pathname: string; name?: string | null; admin: boolean }) {
+function Sidebar({ pathname, name, operator }: { pathname: string; name?: string | null; operator: boolean }) {
   return (
     <nav
       aria-label="Primary"
@@ -196,7 +197,7 @@ function Sidebar({ pathname, name, admin }: { pathname: string; name?: string | 
       </div>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "4px 12px" }}>
-        {navSectionsFor(admin).map((section) => (
+        {navSectionsFor(operator).map((section) => (
           <div key={section.title} style={{ marginBottom: 18 }}>
             <p className="t-eyebrow" style={{ color: "var(--label-secondary)", padding: "0 11px 8px" }}>
               {section.title}
@@ -272,7 +273,7 @@ function Sidebar({ pathname, name, admin }: { pathname: string; name?: string | 
 }
 
 /** Compact layouts: a translucent tab bar along the bottom, iOS-style. */
-function TabBar({ pathname, admin }: { pathname: string; admin: boolean }) {
+function TabBar({ pathname, operator }: { pathname: string; operator: boolean }) {
   return (
     <nav
       aria-label="Primary"
@@ -288,7 +289,7 @@ function TabBar({ pathname, admin }: { pathname: string; admin: boolean }) {
         borderTop: "1px solid var(--separator)",
       }}
     >
-      {navSectionsFor(admin).flatMap((section) => section.items).map((item) => {
+      {navSectionsFor(operator).flatMap((section) => section.items).map((item) => {
         const active = isActive(pathname, item.href);
         const Icon = item.icon;
         return (
@@ -396,13 +397,13 @@ export function DashboardShell({
   if (status === "loading") return <ShellSkeleton />;
 
   if (status === "authenticated") {
-    const admin = isAdmin(data?.user?.role);
+    const operator = data?.user?.operator === true;
     const demo = data?.user?.demo === true;
     return (
-      <CommandPaletteProvider isAdmin={admin}>
+      <CommandPaletteProvider isOperator={operator}>
         <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-          <Sidebar pathname={pathname} name={demo ? "Demo visitor" : data?.user?.email} admin={admin} />
-          <TabBar pathname={pathname} admin={admin} />
+          <Sidebar pathname={pathname} name={demo ? "Demo visitor" : data?.user?.email} operator={operator} />
+          <TabBar pathname={pathname} operator={operator} />
           <main className="app-main">
             <CompactTopBar />
             {demo && <DemoBanner onFeed={pathname === "/dashboard/feed"} />}

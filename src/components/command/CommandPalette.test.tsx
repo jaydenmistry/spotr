@@ -31,10 +31,10 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function setup({ isAdmin = false }: { isAdmin?: boolean } = {}) {
+function setup({ isOperator = false }: { isOperator?: boolean } = {}) {
   const user = userEvent.setup();
   render(
-    <CommandPaletteProvider isAdmin={isAdmin}>
+    <CommandPaletteProvider isOperator={isOperator}>
       <button type="button">Opener</button>
     </CommandPaletteProvider>
   );
@@ -154,17 +154,19 @@ describe("CommandPalette", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("offers Access requests only to admins", async () => {
+  it("offers Access requests only to whoever runs Spotr, and Team to everyone", async () => {
     const user = setup();
     await user.keyboard("gr");
     expect(push).not.toHaveBeenCalled();
     await user.keyboard("{Control>}k{/Control}");
     await user.type(await screen.findByRole("combobox"), "access");
     expect(screen.queryByRole("option", { name: /Access requests/ })).toBeNull();
+    await user.keyboard("{Escape}gt");
+    expect(push).toHaveBeenCalledWith("/dashboard/team");
     cleanup();
 
-    const admin = setup({ isAdmin: true });
-    await admin.keyboard("gr");
+    const operator = setup({ isOperator: true });
+    await operator.keyboard("gr");
     expect(push).toHaveBeenCalledWith("/dashboard/requests");
   });
 });

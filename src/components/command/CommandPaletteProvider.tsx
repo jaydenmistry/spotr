@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Crosshair, Download, Inbox, Keyboard, LayoutGrid, LogOut, Moon, Package, Radar, Sun } from "lucide-react";
+import { Crosshair, Download, Inbox, Keyboard, LayoutGrid, LogOut, Moon, Package, Radar, Sun, Users } from "lucide-react";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { hasOpenDialog } from "@/components/ui/useDialogFocus";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@/lib/shortcuts";
 import { CommandPalette, type Command } from "./CommandPalette";
 import { ShortcutsHelp } from "./ShortcutsHelp";
-import { isAdminOnlyPath } from "@/lib/roles";
+import { isOperatorOnlyPath } from "@/lib/roles";
 
 interface CommandPaletteContextValue {
   openPalette: () => void;
@@ -54,10 +54,11 @@ const NAV_COMMANDS: Array<Omit<Command, "run" | "group"> & { href: string }> = [
   { id: "go-pipeline", label: "Pipeline", icon: LayoutGrid, href: "/dashboard", shortcut: ["G", "P"], keywords: ["kanban", "board", "stages"] },
   { id: "go-inventory", label: "Inventory", icon: Package, href: "/dashboard/inventory", shortcut: ["G", "I"], keywords: ["listings", "browse"] },
   { id: "go-buybox", label: "Buy Box", icon: Crosshair, href: "/dashboard/buybox", shortcut: ["G", "B"], keywords: ["criteria", "settings"] },
-  { id: "go-requests", label: "Access requests", icon: Inbox, href: "/dashboard/requests", shortcut: ["G", "R"], keywords: ["team", "inbox", "prospects"] },
+  { id: "go-team", label: "Team", icon: Users, href: "/dashboard/team", shortcut: ["G", "T"], keywords: ["people", "invite", "members", "roles", "admin"] },
+  { id: "go-requests", label: "Access requests", icon: Inbox, href: "/dashboard/requests", shortcut: ["G", "R"], keywords: ["inbox", "prospects"] },
 ];
 
-export function CommandPaletteProvider({ children, isAdmin = false }: { children: React.ReactNode; isAdmin?: boolean }) {
+export function CommandPaletteProvider({ children, isOperator = false }: { children: React.ReactNode; isOperator?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
@@ -82,7 +83,7 @@ export function CommandPaletteProvider({ children, isAdmin = false }: { children
     const isLight = theme === "light";
     return [
       ...Array.from(pageCommands.values()).flat(),
-      ...NAV_COMMANDS.filter((command) => command.href !== pathname && (isAdmin || !isAdminOnlyPath(command.href))).map(({ href, ...command }) => ({
+      ...NAV_COMMANDS.filter((command) => command.href !== pathname && (isOperator || !isOperatorOnlyPath(command.href))).map(({ href, ...command }) => ({
         ...command,
         group: "Go to" as const,
         run: () => router.push(href),
@@ -126,7 +127,7 @@ export function CommandPaletteProvider({ children, isAdmin = false }: { children
         run: () => void signOut({ callbackUrl: "/" }),
       },
     ];
-  }, [pageCommands, pathname, router, setTheme, theme, shortcutsEnabled, isAdmin]);
+  }, [pageCommands, pathname, router, setTheme, theme, shortcutsEnabled, isOperator]);
 
   // Capture phase so the chord's second key ("p" in g→p) is claimed before a
   // page-level listener reads it as its own shortcut.
@@ -146,7 +147,7 @@ export function CommandPaletteProvider({ children, isAdmin = false }: { children
       if (pendingG.current && Date.now() - pendingG.current < SEQUENCE_TIMEOUT_MS) {
         pendingG.current = 0;
         const href = GO_TO_KEYS[key];
-        if (href && (isAdmin || !isAdminOnlyPath(href))) {
+        if (href && (isOperator || !isOperatorOnlyPath(href))) {
           event.preventDefault();
           router.push(href);
           return;
@@ -163,7 +164,7 @@ export function CommandPaletteProvider({ children, isAdmin = false }: { children
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [router, isAdmin]);
+  }, [router, isOperator]);
 
   const value = useMemo(
     () => ({ openPalette, openHelp, shortcutsEnabled, setPageCommands }),
@@ -174,7 +175,7 @@ export function CommandPaletteProvider({ children, isAdmin = false }: { children
     <CommandPaletteContext.Provider value={value}>
       {children}
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
-      {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} shortcutsEnabled={shortcutsEnabled} isAdmin={isAdmin} />}
+      {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} shortcutsEnabled={shortcutsEnabled} isOperator={isOperator} />}
     </CommandPaletteContext.Provider>
   );
 }

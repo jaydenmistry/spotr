@@ -87,6 +87,7 @@ export const GO_TO_KEYS: Record<string, string> = {
   p: "/dashboard",
   i: "/dashboard/inventory",
   b: "/dashboard/buybox",
+  t: "/dashboard/team",
   r: "/dashboard/requests",
 };
 

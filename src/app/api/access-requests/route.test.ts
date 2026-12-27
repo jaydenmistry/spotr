@@ -1,4 +1,4 @@
-// Public intake + team-only review for "Request access".
+// Public intake, and review by whoever runs Spotr, for "Request access".
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getServerSession = vi.fn();
@@ -17,6 +17,7 @@ vi.mock("next-auth", () => ({
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
+    $extends: () => ({}),
     accessRequest: {
       create: (...args: unknown[]) => create(...args),
       findMany: (...args: unknown[]) => findMany(...args),
@@ -49,12 +50,14 @@ const req = (method: string, body: unknown, ip = `10.0.0.${++ipCounter}`) =>
     headers: { "content-type": "application/json", "x-forwarded-for": ip },
   });
 
+const OPERATOR = { user: { id: "op", email: "admin@spotrcars.com", workspaceId: "default" } };
+
 const valid = { name: "Dana Reyes", email: "dana@northside.com", dealership: "Northside Auto", role: "Used car manager" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getServerSession.mockResolvedValue({ user: { email: "admin@spotrcars.com" } });
-  findUser.mockResolvedValue({ role: "admin" });
+  getServerSession.mockResolvedValue(OPERATOR);
+  findUser.mockResolvedValue({ operator: true });
   create.mockResolvedValue({ id: "r1" });
   findFirst.mockResolvedValue(null);
   deleteMany.mockResolvedValue({ count: 0 });
@@ -117,19 +120,19 @@ describe("POST (public)", () => {
   });
 });
 
-describe("GET / PATCH (admins only)", () => {
+describe("GET / PATCH (operators only)", () => {
   it("requires a session to list requests", async () => {
     getServerSession.mockResolvedValue(null);
     expect((await GET()).status).toBe(401);
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it("refuses signed-in members, checking the role in the database", async () => {
-    getServerSession.mockResolvedValue({ user: { email: "rep@spotrcars.com", role: "admin" } });
-    findUser.mockResolvedValue({ role: "member" });
+  it("refuses a dealership's own admin, whatever their session claims", async () => {
+    getServerSession.mockResolvedValue({ user: { id: "boss", email: "boss@dealer.example", workspaceId: "w1", role: "admin", operator: true } });
+    findUser.mockResolvedValue({ operator: false });
     const res = await GET();
     expect(res.status).toBe(403);
-    expect(findUser).toHaveBeenCalledWith({ where: { email: "rep@spotrcars.com" }, select: { role: true } });
+    expect(findUser).toHaveBeenCalledWith({ where: { id: "boss" }, select: { operator: true } });
     expect(findMany).not.toHaveBeenCalled();
     expect(deleteMany).not.toHaveBeenCalled();
     expect((await PATCH(req("PATCH", { id: "r1", status: "contacted" }))).status).toBe(403);
@@ -141,7 +144,7 @@ describe("GET / PATCH (admins only)", () => {
     expect((await GET()).status).toBe(403);
   });
 
-  it("lists newest first for admins", async () => {
+  it("lists newest first", async () => {
     findMany.mockResolvedValue([{ id: "r1" }]);
     const res = await GET();
     expect(res.status).toBe(200);
@@ -161,7 +164,7 @@ describe("GET / PATCH (admins only)", () => {
   it("requires a session and a known status to update", async () => {
     getServerSession.mockResolvedValue(null);
     expect((await PATCH(req("PATCH", { id: "r1", status: "contacted" }))).status).toBe(401);
-    getServerSession.mockResolvedValue({ user: { email: "admin@spotrcars.com" } });
+    getServerSession.mockResolvedValue(OPERATOR);
     expect((await PATCH(req("PATCH", { id: "r1", status: "deleted" }))).status).toBe(400);
     expect(update).not.toHaveBeenCalled();
   });
@@ -174,19 +177,19 @@ describe("GET / PATCH (admins only)", () => {
   });
 });
 
-describe("DELETE (admins only)", () => {
+describe("DELETE (operators only)", () => {
   const del = (id?: string) => new Request(`http://localhost/api/access-requests${id ? `?id=${id}` : ""}`, { method: "DELETE" });
 
   it("requires a session and an id", async () => {
     getServerSession.mockResolvedValue(null);
     expect((await DELETE(del("r1"))).status).toBe(401);
-    getServerSession.mockResolvedValue({ user: { email: "admin@spotrcars.com" } });
+    getServerSession.mockResolvedValue(OPERATOR);
     expect((await DELETE(del())).status).toBe(400);
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it("refuses members", async () => {
-    findUser.mockResolvedValue({ role: "member" });
+  it("refuses everyone else", async () => {
+    findUser.mockResolvedValue({ operator: false });
     expect((await DELETE(del("r1"))).status).toBe(403);
     expect(remove).not.toHaveBeenCalled();
   });

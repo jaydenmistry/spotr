@@ -7,7 +7,7 @@ import { workspaceDb, type WorkspaceDb } from "@/lib/db/workspaceDb";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { createDemo } from "@/lib/demo";
 import { DEMO_FAILED, TOO_MANY_ATTEMPTS, TOO_MANY_DEMOS } from "@/lib/login";
-import { isAdmin, isRole } from "@/lib/roles";
+import { isAdmin, toRole } from "@/lib/roles";
 
 const LOGIN_ATTEMPTS_PER_WINDOW = 10;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -54,7 +54,8 @@ export const authOptions: AuthOptions = {
         return {
           id: user.id,
           email: user.email,
-          role: isRole(user.role) ? user.role : "member",
+          role: toRole(user.role),
+          operator: user.operator,
           sessionVersion: user.sessionVersion,
           workspaceId: user.workspaceId,
         };
@@ -93,6 +94,7 @@ export const authOptions: AuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.role = user.role;
+        token.operator = user.operator;
         token.sessionVersion = user.sessionVersion;
         token.workspaceId = user.workspaceId;
         return token;
@@ -105,14 +107,15 @@ export const authOptions: AuthOptions = {
       const row = token.sub
         ? await prisma.user.findUnique({
             where: { id: token.sub },
-            select: { role: true, sessionVersion: true, workspaceId: true, workspace: { select: { kind: true, expiresAt: true } } },
+            select: { role: true, operator: true, sessionVersion: true, workspaceId: true, workspace: { select: { kind: true, expiresAt: true } } },
           })
         : null;
       const over = row?.workspace.expiresAt && row.workspace.expiresAt <= new Date();
       if (!row || over || row.sessionVersion !== token.sessionVersion) {
         throw new Error("Session revoked");
       }
-      token.role = isRole(row.role) ? row.role : "member";
+      token.role = toRole(row.role);
+      token.operator = row.operator;
       token.workspaceId = row.workspaceId;
       token.demo = row.workspace.kind === "demo";
       return token;
@@ -121,6 +124,7 @@ export const authOptions: AuthOptions = {
       if (session.user) {
         session.user.id = token.sub;
         session.user.role = token.role;
+        session.user.operator = token.operator;
         session.user.workspaceId = token.workspaceId;
         session.user.demo = token.demo;
       }
@@ -162,18 +166,23 @@ export async function isAdminNow(userId: string): Promise<boolean> {
 }
 
 /**
- * Gate for admin-only routes. Re-checks the role in the database rather than
- * trusting the session's copy.
+ * Gate for managing a workspace's own people. Re-checks the role in the
+ * database rather than trusting the session's copy.
  */
-export async function requireAdmin(): Promise<{ email: string } | { response: NextResponse }> {
-  const session = await getServerSession(authOptions);
-  const email = session?.user?.email;
-  if (!email) {
-    return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  }
-  const user = await prisma.user.findUnique({ where: { email }, select: { role: true } });
-  if (!isAdmin(user?.role)) {
-    return { response: NextResponse.json({ error: "Admins only" }, { status: 403 }) };
-  }
-  return { email };
+export async function requireAdmin(): Promise<Member | { response: NextResponse }> {
+  const member = await requireMember();
+  if ("response" in member || (await isAdminNow(member.id))) return member;
+  return { response: NextResponse.json({ error: "Only an admin can do that." }, { status: 403 }) };
+}
+
+/**
+ * Gate for running Spotr itself, like reading prospects' access requests. Being
+ * an admin isn't enough: every dealership has admins of its own.
+ */
+export async function requireOperator(): Promise<Member | { response: NextResponse }> {
+  const member = await requireMember();
+  if ("response" in member) return member;
+  const user = await prisma.user.findUnique({ where: { id: member.id }, select: { operator: true } });
+  if (user?.operator) return member;
+  return { response: NextResponse.json({ error: "Only the people who run Spotr can do that." }, { status: 403 }) };
 }
