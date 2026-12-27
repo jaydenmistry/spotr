@@ -51,10 +51,12 @@ A seller deletion (docs/seller-data-requests.md) removes the rows from `prod.db`
 
    For an off-server copy, download it from R2 first and copy it in the same way.
 3. Start the app. `migrate.js` applies any migrations newer than the backup, the seed re-applies `ADMIN_PASSWORD`, and `/api/health` should return ok.
-4. Sign everyone out, because sessions revoked after the backup was taken are valid again in the old file:
+4. Sign everyone out and cancel every invite, because sessions and links that stopped working after the backup was taken are valid again in the old file:
 
    ```sh
-   node -e 'new (require("@prisma/client").PrismaClient)().user.updateMany({ data: { sessionVersion: { increment: 1 } } }).then(() => console.log("done"))'
+   node -e 'const db = new (require("@prisma/client").PrismaClient)(); db.$transaction([db.user.updateMany({ data: { sessionVersion: { increment: 1 } } }), db.invite.deleteMany()]).then(() => console.log("done"))'
    ```
+
+   Then check the Team page. Anyone removed since the backup has their account back, so remove them again.
 5. Re-run every seller deletion recorded after the backup's date (the request log from docs/seller-data-requests.md, step 4). The restored file still has those rows, and their VINs are missing from the suppression list.
 6. Once everything checks out, delete the `prod.db.broken-*` file.

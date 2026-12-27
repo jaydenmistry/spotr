@@ -15,6 +15,7 @@ A used-car manager spends a lot of their day scrolling listings and doing the sa
 - **Dossier.** One sheet per vehicle with the asking price, Spotr's estimated retail range, a recommended max offer, risk flags, follow-ups, and a full activity history.
 - **Pipeline.** A kanban board and a "needs attention" list for deals in progress, with overdue follow-ups pulled to the top.
 - **Inventory.** A searchable, filterable grid of everything that's been pulled in.
+- **Team.** An admin invites people with a link and picks what each one can do. Everyone works from the same cars, and each car shows who's on it.
 - **Command palette.** Press ⌘K (or Ctrl+K) to jump anywhere or run an action, plus `g` shortcuts for navigation.
 
 ![Opening the top car's dossier from the keyboard, checking its price against similar cars, then jumping to the pipeline with ⌘K and pulling more sample listings](docs/screenshots/demo.webp)
@@ -65,6 +66,14 @@ Every dealership's cars, notes, offers and buy box live in their own workspace. 
 The tests put two dealerships in one real SQLite database and try every endpoint from the wrong side. There's also a test that fails if a route ever reaches for the unlimited client.
 
 The live demo runs on the same thing. Each visitor gets a workspace of their own filled with made-up cars, so they can change anything without affecting anyone else, and it deletes itself a day later.
+
+### Invites that are hard to leak
+
+An admin adds someone by making a link and sending it to them. Whoever has that link can join the dealership, so it has to be treated like a password. The secret comes after the `#` in the URL, which is a part browsers never send to a server. So it doesn't show up in access logs, analytics, or the preview a chat app makes. The page reads it and sends it in the body of a request instead. The database only keeps a hash of it, so a leaked backup can't be used to join either. Each link works once, for 7 days, and an admin can cancel it.
+
+Removing someone takes a bit more than deleting their account. It signs them out on their next click and puts their cars back to unassigned, with a note in each car's history. If they were an admin, it also cancels every link they made, since otherwise they could've made a spare one and let themselves back in. There's even a test where two admins remove each other at the same moment, to make sure a dealership always has one left.
+
+Being an admin only covers your own dealership. Reading the access requests that come in from the public site is a separate permission that only the setup script can give out.
 
 ### The landing page runs the real code
 
@@ -122,7 +131,7 @@ npm run test:inventory    # inventory page suite
 npm run build && npm run test:e2e:docker   # Playwright end-to-end and visual regression
 ```
 
-There are over 440 unit and component tests covering scoring, valuation, workspace isolation, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and about 75 on the simulated slow phone, both measured on a machine without a GPU.
+There are over 440 unit and component tests covering scoring, valuation, workspace isolation, invites and roles, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, inviting and removing a teammate, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and about 75 on the simulated slow phone, both measured on a machine without a GPU.
 
 ## Running locally
 
@@ -166,11 +175,12 @@ On startup the container applies the database schema, seeds the admin user and s
 ```
 src/
   app/             pages and API routes (App Router)
-    dashboard/     feed, pipeline, inventory, buy box, access requests
+    dashboard/     feed, pipeline, inventory, buy box, team, access requests
     demo/          starts a visitor's private demo
-    api/           leads, feed actions, follow-ups, Marketcheck pull, similar cars, auth
+    invite/        where an invite link lands
+    api/           leads, feed actions, follow-ups, Marketcheck pull, similar cars, team, auth
   components/      dashboard, command palette, marketing and shared UI
-  lib/             scoring, valuation, workspaces, buy box, follow-ups, auth, CSP, motion (mostly pure and unit tested)
+  lib/             scoring, valuation, workspaces, team, buy box, follow-ups, auth, CSP, motion (mostly pure and unit tested)
   proxy.ts         auth guard and per-request CSP
 prisma/            schema, admin seed, password policy
 public/photos/     car photos (credits in src/lib/photos.ts)
@@ -179,7 +189,7 @@ tests/e2e/         Playwright flows and visual baselines
 
 ## What's next
 
-The scoring is a transparent formula rather than a trained model, and the seller messaging and vehicle history tabs are placeholders until they have real backends. Accounts are also still created by hand. So the next big steps are invites and roles inside each workspace, and a licensed source with enough sold cars to price the whole feed instead of one car at a time.
+The scoring is a transparent formula rather than a trained model, and the seller messaging and vehicle history tabs are placeholders until they have real backends. Setting up a new dealership is also still done by hand. So the next big steps are opening a workspace straight from an access request, and a licensed source with enough sold cars to price the whole feed instead of one car at a time.
 
 ## Contributors
 

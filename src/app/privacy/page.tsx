@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/marketing/LegalPage";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { ARCHIVE_RETENTION_DAYS } from "@/lib/accessRequest";
+import { INVITE_DAYS } from "@/lib/invite";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -16,7 +17,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Privacy"
       title="Privacy policy"
-      updated="December 24, 2026"
+      updated="December 27, 2026"
       intro="Spotr collects only what it needs to help dealer buying desks evaluate vehicles. We don't sell personal information, and we don't use it for advertising."
     >
       <h2>What we collect</h2>
@@ -27,7 +28,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Account details.</strong> Your sign-in email and a securely hashed password. A session cookie keeps
-          you signed in; it is required for the app to work.
+          you signed in; it is required for the app to work. If a teammate invites you, we store your email address until
+          you join or the invite is cancelled, and for {INVITE_DAYS} days at most.
         </li>
         <li>
           <strong>Workspace data.</strong> Vehicle listings from our licensed data provider, and the actions your team
@@ -76,7 +78,8 @@ export default function PrivacyPage() {
       <h2>How long we keep it</h2>
       <p>
         We keep workspace data — including practice-chat history — and account data while your account is active.
-        Access requests stay on file while we&apos;re in touch; once archived, they&apos;re deleted automatically after{" "}
+        If an admin takes you off a team, your account is deleted straight away, but the team&apos;s record of what you did still
+        shows your email address. Access requests stay on file while we&apos;re in touch; once archived, they&apos;re deleted automatically after{" "}
         {ARCHIVE_RETENTION_DAYS} days. You can ask us to delete your data sooner at any time.
       </p>
 

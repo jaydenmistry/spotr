@@ -18,6 +18,10 @@ const FAQS = [
     a: "No. Spotr focuses on the acquisition side: finding cars, deciding which are worth pursuing, and moving them through to purchase.",
   },
   {
+    q: "Can my whole team use it?",
+    a: "Yes. An admin invites people with a link and chooses what each one can do. Everyone works from the same cars and buy box, and each car shows who's on it.",
+  },
+  {
     q: "Can I try it before talking to anyone?",
     a: "Yes. The demo opens the app in a private workspace with made-up cars, no account needed. Nobody else can see what you change, and it's deleted after a day. One difference: in the demo, similar cars are already filled in for every car. With real listings, you look them up one car at a time.",
   },
