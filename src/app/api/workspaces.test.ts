@@ -147,6 +147,19 @@ describe("workspaceDb", () => {
     await expect(south.activity.createMany({ data: [{ leadId: "lead-north", type: "x", summary: "x" }] })).rejects.toThrow(/isn't limited/);
   });
 
+  it("keeps people and invites inside their own workspace", async () => {
+    expect((await south.user.findMany({ select: { id: true } })).map(({ id }) => id)).toEqual(["user-south"]);
+    expect(await south.user.findUnique({ where: { email: "north@example.com" } })).toBeNull();
+    await expect(south.user.update({ where: { id: "user-north" }, data: { role: "admin" } })).rejects.toThrow();
+    await expect(south.user.delete({ where: { id: "user-north" } })).rejects.toThrow();
+    const invite = { email: "new@example.com", tokenHash: "hash", invitedBy: "south@example.com", expiresAt: new Date(Date.now() + 60_000) };
+    const made = await south.invite.create({ data: { ...invite, workspaceId: "north" } });
+    expect(made.workspaceId).toBe("south");
+    expect(await workspaceDb("north").invite.findMany()).toEqual([]);
+    await expect(workspaceDb("north").invite.delete({ where: { id: made.id } })).rejects.toThrow();
+    await south.invite.delete({ where: { id: made.id } });
+  });
+
   it("keeps a dealership from being deleted while it owns anything", async () => {
     await expect(prisma.workspace.delete({ where: { id: "north" } })).rejects.toThrow();
   });
@@ -157,6 +170,6 @@ it("no route reaches workspace data through the unlimited client", () => {
   expect(routes.length).toBeGreaterThan(8);
   for (const file of routes) {
     const source = readFileSync(path.join("src/app/api", file), "utf8");
-    expect(source, file).not.toMatch(/\bprisma\.(lead|activity|message|buyBox)\b/);
+    expect(source, file).not.toMatch(/\bprisma\.(user|invite|lead|activity|message|buyBox)\b/);
   }
 });

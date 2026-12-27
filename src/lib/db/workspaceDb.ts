@@ -8,13 +8,13 @@ type Call = { operation: string; args: unknown; query: (args: never) => Promise<
  * client, so they can't reach another dealership's data by leaving out a
  * filter: a lead id from somewhere else simply doesn't exist here.
  *
- * It covers what a dealership owns: leads, their activity and messages, and
- * the buy box. Everything else, users included, is left as it was, which is
- * why WorkspaceDb below doesn't offer it. A new table that belongs to a
- * workspace needs a line here and there.
+ * It covers what a dealership owns: its people and invites, leads, their
+ * activity and messages, and the buy box. Everything else is left as it was,
+ * which is why WorkspaceDb below doesn't offer it. A new table that belongs to
+ * a workspace needs a line here and there.
  */
 export function workspaceDb(workspaceId: string) {
-  /** Leads carry the workspace id, and a buy box's own id is its workspace's. */
+  /** People, invites and leads carry the workspace id, and a buy box's own id is its workspace's. */
   const owned = (key: "workspaceId" | "id") => ({ operation, args, query }: Call) => {
     const scoped = { ...(args as Args) };
     const mark = (row: unknown) => ({ ...(row as Args), [key]: workspaceId });
@@ -60,6 +60,8 @@ export function workspaceDb(workspaceId: string) {
   return prisma.$extends({
     name: "workspace",
     query: {
+      user: { $allOperations: owned("workspaceId") },
+      invite: { $allOperations: owned("workspaceId") },
       lead: { $allOperations: owned("workspaceId") },
       buyBox: { $allOperations: owned("id") },
       activity: { $allOperations: underLead },
@@ -69,4 +71,4 @@ export function workspaceDb(workspaceId: string) {
 }
 
 /** Only the tables that are safe to use from a route. Suppressed VINs are shared by every workspace on purpose. */
-export type WorkspaceDb = Pick<ReturnType<typeof workspaceDb>, "lead" | "buyBox" | "activity" | "message" | "suppressedVin" | "$transaction">;
+export type WorkspaceDb = Pick<ReturnType<typeof workspaceDb>, "user" | "invite" | "lead" | "buyBox" | "activity" | "message" | "suppressedVin" | "$transaction">;
