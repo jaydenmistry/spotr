@@ -1,13 +1,13 @@
 // What someone can do in their own workspace. Running Spotr itself (reading
-// prospects' access requests) is separate: that's User.operator, which only the
-// seeded ADMIN_EMAIL account has, so a dealership's admins never get it.
+// prospects' access requests) is separate: that's User.operator, which the seed
+// gives to ADMIN_EMAIL's account and takes from any other.
 export const ROLES = ["admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Shown where someone picks a role. */
 export const ROLE_INFO: Record<Role, { label: string; about: string }> = {
-  member: { label: "Member", about: "Members find, assign and work cars." },
-  admin: { label: "Admin", about: "Admins can also take over anyone's car, and invite or remove people." },
+  member: { label: "Member", about: "Members can claim and work any car, pull listings, and change the buy box." },
+  admin: { label: "Admin", about: "Admins can also take over or release someone else's car, and manage the team." },
 };
 
 export function isRole(value: unknown): value is Role {

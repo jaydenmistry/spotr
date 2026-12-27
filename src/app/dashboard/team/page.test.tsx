@@ -60,18 +60,45 @@ describe("TeamPage", () => {
     render(<TeamPage />);
     await userEvent.type(await screen.findByLabelText("Work email"), "cam@north.example{Enter}");
     expect((await screen.findByRole("alert")).textContent).toBe("cam@north.example is already on your team.");
-    expect((screen.getByLabelText("Work email") as HTMLInputElement).value).toBe("cam@north.example");
+    const input = screen.getByLabelText("Work email") as HTMLInputElement;
+    expect([input.value, document.activeElement]).toEqual(["cam@north.example", input]);
+    // The warning goes away once they start fixing it.
+    await userEvent.type(input, "x");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
-  it("changes a role, and keeps the keyboard on the same button", async () => {
+  it("asks before making someone an admin, then keeps the keyboard on that button", async () => {
     get.mockResolvedValueOnce({ data: team() }).mockResolvedValue({ data: team({ people: [ada, { ...cam, role: "admin" }] }) });
     render(<TeamPage />);
-    const button = (await row(cam.email)).getByRole("button", { name: `Make admin: ${cam.email}` });
-    await userEvent.click(button);
+    const theirs = await row(cam.email);
+    await userEvent.click(theirs.getByRole("button", { name: `Make admin: ${cam.email}` }));
+    expect(theirs.getByText("They could remove people too, including you.")).toBeTruthy();
+    expect(patch).not.toHaveBeenCalled();
+    await userEvent.click(theirs.getByRole("button", { name: "Make admin" }));
     expect(patch).toHaveBeenCalledWith("/api/team", { id: "cam", role: "admin" });
-    expect((await screen.findByRole("button", { name: `Make member: ${cam.email}` }))).toBe(button);
-    expect(document.activeElement).toBe(button);
+    const button = await screen.findByRole("button", { name: `Make member: ${cam.email}` });
+    await waitFor(() => expect(document.activeElement).toBe(button));
     expect(screen.getByText("cam@north.example is now an admin.")).toBeTruthy();
+  });
+
+  it("only asks about making someone a member when that cancels invites they made", async () => {
+    const ben = person("ben", { role: "admin" });
+    get.mockResolvedValue({ data: team({ people: [ada, ben] }) });
+    const { unmount } = render(<TeamPage />);
+    await userEvent.click((await row(ben.email)).getByRole("button", { name: `Make member: ${ben.email}` }));
+    expect(patch).toHaveBeenCalledWith("/api/team", { id: "ben", role: "member" });
+    unmount();
+
+    patch.mockClear();
+    get.mockResolvedValue({ data: team({ people: [ada, ben], invites: [{ ...waiting, invitedBy: ben.email }] }) });
+    render(<TeamPage />);
+    const theirs = await row(ben.email);
+    await userEvent.click(theirs.getByRole("button", { name: `Make member: ${ben.email}` }));
+    expect(theirs.getByText("This will also cancel the 1 invite they made.")).toBeTruthy();
+    await userEvent.click(theirs.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(theirs.getByRole("button", { name: `Remove: ${ben.email}` }));
+    expect(theirs.getByText("This will sign them out, unassign their cars and cancel the 1 invite they made.")).toBeTruthy();
+    expect(patch).not.toHaveBeenCalled();
   });
 
   it("asks before removing someone, and says what happens to their cars", async () => {
@@ -79,30 +106,65 @@ describe("TeamPage", () => {
     render(<TeamPage />);
     const theirs = await row(cam.email);
     await userEvent.click(theirs.getByRole("button", { name: `Remove: ${cam.email}` }));
-    expect(theirs.getByText("Remove them and unassign 4 open cars?")).toBeTruthy();
+    expect(theirs.getByText("This will sign them out and unassign their cars (4 open).")).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("Cancel");
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(theirs.getByRole("button", { name: `Remove: ${cam.email}` })));
     expect(remove).not.toHaveBeenCalled();
 
     await userEvent.click(theirs.getByRole("button", { name: `Remove: ${cam.email}` }));
     await userEvent.click(theirs.getByRole("button", { name: "Remove" }));
     expect(remove).toHaveBeenCalledWith("/api/team", { params: { id: "cam" } });
-    expect(await screen.findByRole("heading", { name: "1 person" })).toBeTruthy();
+    expect(await screen.findByText("cam@north.example is off the team. 4 open cars now need someone.")).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("1 person");
   });
 
-  it("can cancel an invite, or replace a lost link", async () => {
+  it("keeps a problem on the row it's about, and lets them try again", async () => {
+    remove.mockRejectedValue({ response: { status: 500, data: { error: "Something went wrong on our side. Please try again." } } });
+    render(<TeamPage />);
+    const theirs = await row(cam.email);
+    await userEvent.click(theirs.getByRole("button", { name: `Remove: ${cam.email}` }));
+    await userEvent.click(theirs.getByRole("button", { name: "Remove" }));
+    expect((await theirs.findByRole("alert")).textContent).toBe("Something went wrong on our side. Please try again.");
+    await waitFor(() => expect(document.activeElement).toBe(theirs.getByRole("button", { name: `Remove: ${cam.email}` })));
+  });
+
+  it("catches up when another admin already did it", async () => {
+    remove.mockRejectedValue({ response: { status: 404, data: { error: "They're not on your team anymore." } } });
+    get.mockResolvedValueOnce({ data: team() }).mockResolvedValue({ data: team({ people: [ada] }) });
+    render(<TeamPage />);
+    const theirs = await row(cam.email);
+    await userEvent.click(theirs.getByRole("button", { name: `Remove: ${cam.email}` }));
+    await userEvent.click(theirs.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("They're not on your team anymore.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "1 person" })).toBeTruthy();
+  });
+
+  it("replaces a lost link, and takes it off the screen when the invite is cancelled", async () => {
     get.mockResolvedValue({ data: team({ invites: [waiting] }) });
     render(<TeamPage />);
     const theirs = await row(waiting.email);
     expect(theirs.getByText("Member · link expires in 6 days")).toBeTruthy();
+    await userEvent.click(theirs.getByRole("button", { name: `New link: ${waiting.email}` }));
+    expect(theirs.getByText("The link they have will stop working.")).toBeTruthy();
+    await userEvent.click(theirs.getByRole("button", { name: "Make new link" }));
+    expect(post).toHaveBeenCalledWith("/api/team/invites", { email: waiting.email, role: "member" });
+    expect(await screen.findByText(/The one you made before doesn't work anymore/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy link" }));
+
     await userEvent.click(theirs.getByRole("button", { name: `Cancel invite: ${waiting.email}` }));
     await userEvent.click(theirs.getByRole("button", { name: "Cancel invite" }));
     expect(remove).toHaveBeenCalledWith("/api/team/invites", { params: { id: "i1" } });
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Invite link" })).toBeNull());
+  });
 
-    await userEvent.click(theirs.getByRole("button", { name: `New link: ${waiting.email}` }));
-    expect(post).toHaveBeenCalledWith("/api/team/invites", { email: waiting.email, role: "member" });
-    expect(await screen.findByRole("textbox", { name: "Invite link" })).toBeTruthy();
+  it("says how to copy a link the browser won't", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    render(<TeamPage />);
+    await user.type(await screen.findByLabelText("Work email"), "dee@north.example{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText(/The link is selected, so copy it from there/)).toBeTruthy();
   });
 
   it("offers nothing on your own account, or the one that runs Spotr", async () => {
