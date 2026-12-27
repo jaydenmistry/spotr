@@ -81,6 +81,14 @@ describe("TeamPage", () => {
     expect(screen.getByText("cam@north.example is now an admin.")).toBeTruthy();
   });
 
+  it("doesn't warn whoever runs Spotr that they could be removed, since they can't", async () => {
+    get.mockResolvedValue({ data: team({ people: [{ ...ada, locked: true }, cam] }) });
+    render(<TeamPage />);
+    const theirs = await row(cam.email);
+    await userEvent.click(theirs.getByRole("button", { name: `Make admin: ${cam.email}` }));
+    expect(theirs.getByText("They could invite and remove people too.")).toBeTruthy();
+  });
+
   it("only asks about making someone a member when that cancels invites they made", async () => {
     const ben = person("ben", { role: "admin" });
     get.mockResolvedValue({ data: team({ people: [ada, ben] }) });

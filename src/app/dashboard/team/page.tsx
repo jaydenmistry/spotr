@@ -103,6 +103,8 @@ export default function TeamPage() {
 
   const personActions = ({ id, email, role, openCars }: Team["people"][number]): RowAction[] => {
     const invitesMade = team?.invites.filter(({ invitedBy }) => invitedBy === email).length ?? 0;
+    // Whoever runs Spotr can't be removed, so the warning would be wrong for them.
+    const safe = team?.people.some((person) => person.you && person.locked);
     const cancelsInvites = invitesMade > 0 ? [`cancel the ${plural(invitesMade, "invite")} they made`] : [];
     const setRole = (next: Role, done: string) => () => change(() => axios.patch("/api/team", { id, role: next }), done);
     return [
@@ -115,7 +117,7 @@ export default function TeamPage() {
         : {
             label: "Make admin",
             run: setRole("admin", `${email} is now an admin.`),
-            confirm: { question: "They could remove people too, including you.", label: "Make admin" },
+            confirm: { question: safe ? "They could invite and remove people too." : "They could remove people too, including you.", label: "Make admin" },
           },
       {
         label: "Remove",
