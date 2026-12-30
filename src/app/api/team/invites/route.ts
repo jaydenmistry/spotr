@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { parseEmail } from "@/lib/email";
-import { rateLimit } from "@/lib/rateLimit";
 import { isRole } from "@/lib/roles";
 import { cancelInvite, createInvite, teamErrorResponse } from "@/lib/team";
 
@@ -11,9 +10,6 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const admin = await requireAdmin();
   if ("response" in admin) return admin.response;
-  if (!rateLimit(`invites:${admin.workspaceId}`, 40, 60 * 60 * 1000)) {
-    return NextResponse.json({ error: "That's a lot of invites for one hour. Try again a bit later." }, { status: 429 });
-  }
 
   const { email, role } = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const address = parseEmail(email);
@@ -21,7 +17,7 @@ export async function POST(request: Request) {
   if (!isRole(role)) return NextResponse.json({ error: "Choose a role." }, { status: 400 });
 
   try {
-    return NextResponse.json({ email: address, token: await createInvite(admin, address, role) }, { status: 201 });
+    return NextResponse.json(await createInvite(admin, address, role), { status: 201 });
   } catch (error) {
     return teamErrorResponse(error, "creating an invite");
   }

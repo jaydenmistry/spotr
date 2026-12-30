@@ -7,11 +7,11 @@ const HOUR_MS = 60 * 60 * 1000;
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    // The privacy policy says demos are gone after a day and unused invites after a week, visitors or not.
-    const [{ deleteExpiredDemos }, { deleteExpiredInvites }] = await Promise.all([import("@/lib/demo"), import("@/lib/team")]);
+    // The privacy policy says how long demos, one-time links and team history stay, visitors or not.
+    const [{ deleteExpiredDemos }, { deleteOldTeamRecords }] = await Promise.all([import("@/lib/demo"), import("@/lib/team")]);
     const clear = () => {
       deleteExpiredDemos().catch((error) => console.error("Clearing expired demos failed:", error));
-      deleteExpiredInvites().catch((error) => console.error("Clearing expired invites failed:", error));
+      deleteOldTeamRecords().catch((error) => console.error("Clearing old links and team history failed:", error));
     };
     clear();
     setInterval(clear, HOUR_MS).unref();
