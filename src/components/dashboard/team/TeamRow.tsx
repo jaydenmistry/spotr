@@ -7,6 +7,8 @@ import { spring } from "@/lib/motion";
 
 export interface RowAction {
   label: string;
+  /** For the page to bring the keyboard back to this button later. */
+  id?: string;
   /** Resolves to what went wrong, or null once it worked. */
   run: () => Promise<string | null>;
   /** Asked first, when it affects more than this row shows. */
@@ -18,18 +20,18 @@ export interface RowAction {
 }
 
 /** One person, or one invite, and what an admin can do about it. */
-export function TeamRow({ icon, name, tag, detail, actions = [] }: { icon: React.ReactNode; name: string; tag?: string; detail: string; actions?: RowAction[] }) {
+export function TeamRow({ icon, name, tag, detail, note, actions = [] }: { icon: React.ReactNode; name: string; tag?: string; detail: string; note?: string; actions?: RowAction[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The action waiting for an answer, by its place in the row. */
   const [asking, setAsking] = useState<number | null>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const neverMindRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const question = asking === null ? undefined : actions[asking]?.confirm;
 
   // The question replaces the buttons, so the keyboard goes to the safe answer.
   useEffect(() => {
-    if (asking !== null) cancelRef.current?.focus();
+    if (asking !== null) neverMindRef.current?.focus();
   }, [asking]);
 
   const close = (index: number, keepFocus: boolean) => {
@@ -48,7 +50,7 @@ export function TeamRow({ icon, name, tag, detail, actions = [] }: { icon: React
     close(index, Boolean(problem) || !actions[index].movesFocus);
   };
 
-  const cancel = () => {
+  const neverMind = () => {
     if (!busy && asking !== null) close(asking, true);
   };
 
@@ -68,12 +70,14 @@ export function TeamRow({ icon, name, tag, detail, actions = [] }: { icon: React
             {tag && <span style={{ fontSize: 11, fontWeight: 600, padding: "1px 8px", borderRadius: 999, background: "var(--fill)", color: "var(--label-secondary)" }}>{tag}</span>}
           </p>
           <p className="t-footnote" style={{ color: "var(--label-secondary)", marginTop: 1 }}>{detail}</p>
+          {note && <p className="t-footnote" style={{ color: "var(--label-secondary)", marginTop: 1, overflowWrap: "anywhere" }}>{note}</p>}
         </div>
         {asking !== null && question ? (
-          <div role="group" aria-label={`${name}: ${question.question}`} className="pop-in" onKeyDown={(event) => event.key === "Escape" && cancel()} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, maxWidth: "100%" }}>
+          <div role="group" aria-label={`${name}: ${question.question}`} className="pop-in" onKeyDown={(event) => event.key === "Escape" && neverMind()} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, maxWidth: "100%" }}>
             <span className="t-footnote" style={{ color: "var(--label-body)" }}>{question.question}</span>
             <button type="button" aria-disabled={busy} onClick={() => void run(asking)} className={`btn btn-sm pressable ${actions[asking].danger ? "btn-destructive" : "btn-primary"}`}>{question.label}</button>
-            <button ref={cancelRef} type="button" aria-disabled={busy} onClick={cancel} className="btn btn-sm btn-secondary pressable">Cancel</button>
+            {/* Not "Cancel", which would sit right next to "Cancel invite". */}
+            <button ref={neverMindRef} type="button" aria-disabled={busy} onClick={neverMind} className="btn btn-sm btn-secondary pressable">Never mind</button>
           </div>
         ) : (
           actions.length > 0 && (
@@ -82,6 +86,7 @@ export function TeamRow({ icon, name, tag, detail, actions = [] }: { icon: React
                 <button
                   // "Make admin" turning into "Make member" is still the same button.
                   key={index}
+                  id={action.id}
                   type="button"
                   aria-disabled={busy}
                   aria-label={`${action.label}: ${name}`}

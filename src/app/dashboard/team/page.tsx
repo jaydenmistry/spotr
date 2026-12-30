@@ -5,12 +5,14 @@ import axios from "axios";
 import { AnimatePresence } from "motion/react";
 import { Mail, RefreshCw, Users } from "lucide-react";
 import { useSession } from "next-auth/react";
-import { INVITE_EMAIL_ID, InviteForm, InviteLink } from "@/components/dashboard/team/InviteCard";
+import { INVITE_EMAIL_ID, InviteForm } from "@/components/dashboard/team/InviteForm";
+import { LinkCard, type MadeLink } from "@/components/dashboard/team/LinkCard";
+import { TeamHistory } from "@/components/dashboard/team/TeamHistory";
 import { TeamRow, type RowAction } from "@/components/dashboard/team/TeamRow";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Toast } from "@/components/ui/Toast";
-import { expiresLabel, inviteLink } from "@/lib/invite";
+import { expiresLabel, oneTimeLink } from "@/lib/oneTimeLink";
 import { ROLE_INFO, type Role } from "@/lib/roles";
 import { focusWhenReady } from "@/lib/shortcuts";
 import type { Team } from "@/lib/team";
@@ -23,13 +25,19 @@ const errorText = (error: unknown) =>
 
 const plural = (count: number, thing: string) => `${count} ${thing}${count === 1 ? "" : "s"}`;
 const sentence = (parts: string[]) => new Intl.ListFormat("en-GB").format(parts);
+const resetButton = (id: string) => `reset-${id}`;
+
+/** For someone who lost theirs. */
+const NEW_LINK = { label: "New link", confirm: { question: "The link they have will stop working.", label: "Make new link" }, movesFocus: true };
+
+type Person = Team["people"][number];
 
 export default function TeamPage() {
   const demo = useSession().data?.user?.demo === true;
   const [team, setTeam] = useState<Team | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [link, setLink] = useState<{ email: string; url: string; replaced: boolean } | null>(null);
+  const [link, setLink] = useState<MadeLink | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const peopleRef = useRef<HTMLHeadingElement>(null);
   const waitingRef = useRef<HTMLHeadingElement>(null);
@@ -60,7 +68,7 @@ export default function TeamPage() {
   };
 
   /** Makes a change, then reads the team back, so the page always shows what the server has. */
-  const change = async (request: () => Promise<unknown>, done: string): Promise<string | null> => {
+  const change = async (request: () => Promise<unknown>, done: string | null): Promise<string | null> => {
     let message = done;
     try {
       await request();
@@ -70,9 +78,9 @@ export default function TeamPage() {
       message = errorText(problem);
     }
     await fetchTeam().then(setTeam, () => {
-      message = `${message} The list didn't refresh, so reload the page to see it.`;
+      message = `${message ?? "Done."} The list didn't refresh, so reload the page to see it.`;
     });
-    setNotice(message);
+    if (message) setNotice(message);
     return null;
   };
 
@@ -84,67 +92,79 @@ export default function TeamPage() {
     return problem;
   };
 
-  const createLink = async (email: string, role: Role): Promise<string | null> => {
-    try {
-      const { data } = await axios.post<{ email: string; token: string }>("/api/team/invites", { email, role });
-      const replaced = team?.invites.some((invite) => invite.email === data.email) ?? false;
-      setLink({ email: data.email, url: inviteLink(window.location.origin, data.token), replaced });
-      await fetchTeam().then(setTeam, () => {});
-      return null;
-    } catch (problem) {
-      return errorText(problem);
-    }
-  };
+  /** Makes a one-time link and shows it at the top of the page, which is the only time anyone sees it. */
+  const makeLink = (kind: MadeLink["kind"], request: object, madeFrom: string) =>
+    change(async () => {
+      const { data } = await axios.post<{ email: string; token: string; replaced: boolean }>(`/api/team/${kind}s`, request);
+      setLink({ kind, email: data.email, url: oneTimeLink(window.location.origin, kind, data.token), replaced: data.replaced, madeFrom });
+      window.scrollTo({ top: 0 });
+    }, null);
 
-  const finishInvite = () => {
+  /** A link that stopped working may still be on screen, ready to send. */
+  const putAway = (email: string) => setLink((shown) => (shown?.email === email ? null : shown));
+
+  const finishLink = () => {
     setLink(null);
-    focusWhenReady(INVITE_EMAIL_ID);
+    if (link) focusWhenReady(link.madeFrom);
   };
 
-  const personActions = ({ id, email, role, openCars }: Team["people"][number]): RowAction[] => {
-    const invitesMade = team?.invites.filter(({ invitedBy }) => invitedBy === email).length ?? 0;
-    // Whoever runs Spotr can't be removed, so the warning would be wrong for them.
-    const safe = team?.people.some((person) => person.you && person.locked);
-    const cancelsInvites = invitesMade > 0 ? [`cancel the ${plural(invitesMade, "invite")} they made`] : [];
-    const setRole = (next: Role, done: string) => () => change(() => axios.patch("/api/team", { id, role: next }), done);
+  const you = team?.people.find((person) => person.you);
+  const nameOf = (email: string) => (email === you?.email ? "you" : email);
+  const resetNote = ({ resetLink }: Person) => resetLink && `Reset link from ${nameOf(resetLink.madeBy)}, expires ${expiresLabel(resetLink.expiresAt)}`;
+
+  const personActions = ({ id, email, role, openCars, resetLink }: Person): RowAction[] => {
+    // Invites and reset links they made for other people, which stop working when they can't make them anymore.
+    const makers = [...(team?.invites ?? []).map(({ invitedBy }) => invitedBy), ...(team?.people ?? []).map((person) => person.resetLink?.madeBy)];
+    const linksMade = makers.filter((maker) => maker === email).length;
+    const cancelsLinks = linksMade > 0 ? [`cancel the ${plural(linksMade, "link")} they made`] : [];
+    const setRole = (next: Role) => () => change(() => axios.patch("/api/team", { id, role: next }), `${email} is now ${ROLE_INFO[next].one}.`);
+    const makeReset = () => makeLink("reset", { id }, resetButton(id));
     return [
       role === "admin"
         ? {
             label: "Make member",
-            run: setRole("member", `${email} is now a member.`),
-            confirm: invitesMade > 0 ? { question: `This will also ${sentence(cancelsInvites)}.`, label: "Make member" } : undefined,
+            run: setRole("member"),
+            confirm: linksMade > 0 ? { question: `This will also ${sentence(cancelsLinks)}.`, label: "Make member" } : undefined,
           }
         : {
             label: "Make admin",
-            run: setRole("admin", `${email} is now an admin.`),
-            confirm: { question: safe ? "They could invite and remove people too." : "They could remove people too, including you.", label: "Make admin" },
+            run: setRole("admin"),
+            // Whoever runs Spotr can't be removed, so the warning would be wrong for them.
+            confirm: { question: you?.locked ? "They could invite and remove people too." : "They could remove people too, including you.", label: "Make admin" },
           },
+      ...(resetLink
+        ? [
+            {
+              // In the same place as "Reset password", so the keyboard stays put when one turns into the other.
+              id: resetButton(id),
+              label: "Cancel reset",
+              confirm: { question: "The link they have will stop working.", label: "Cancel reset" },
+              run: async () => {
+                const problem = await change(() => axios.delete("/api/team/resets", { params: { id } }), `${email}'s reset link doesn't work anymore.`);
+                if (!problem) putAway(email);
+                return problem;
+              },
+            },
+            { ...NEW_LINK, run: makeReset },
+          ]
+        : [{ id: resetButton(id), label: "Reset password", movesFocus: true, run: makeReset }]),
       {
         label: "Remove",
-        confirm: { question: `This will ${sentence(["sign them out", `unassign their cars${openCars > 0 ? ` (${openCars} open)` : ""}`, ...cancelsInvites])}.`, label: "Remove" },
+        confirm: { question: `This will ${sentence(["sign them out", `unassign their cars${openCars > 0 ? ` (${openCars} open)` : ""}`, ...cancelsLinks])}.`, label: "Remove" },
         danger: true,
         movesFocus: true,
-        run: () =>
-          remove(
-            "people",
-            () => axios.delete("/api/team", { params: { id } }),
-            `${email} is off the team. ${openCars > 0 ? `${plural(openCars, "open car")} now need${openCars === 1 ? "s" : ""} someone.` : "They've been signed out."}`
-          ),
+        run: async () => {
+          const cars = openCars > 0 ? `${plural(openCars, "open car")} now need${openCars === 1 ? "s" : ""} someone.` : "They've been signed out.";
+          const problem = await remove("people", () => axios.delete("/api/team", { params: { id } }), `${email} is off the team. ${cars}`);
+          if (!problem) putAway(email);
+          return problem;
+        },
       },
     ];
   };
 
   const inviteActions = ({ id, email, role }: Team["invites"][number]): RowAction[] => [
-    {
-      label: "New link",
-      confirm: { question: "The link they have will stop working.", label: "Make new link" },
-      movesFocus: true,
-      run: async () => {
-        const problem = await createLink(email, role);
-        if (!problem) window.scrollTo({ top: 0 });
-        return problem;
-      },
-    },
+    { ...NEW_LINK, run: () => makeLink("invite", { email, role }, INVITE_EMAIL_ID) },
     {
       label: "Cancel invite",
       confirm: { question: "Their link will stop working.", label: "Cancel invite" },
@@ -152,8 +172,7 @@ export default function TeamPage() {
       movesFocus: true,
       run: async () => {
         const problem = await remove("waiting", () => axios.delete("/api/team/invites", { params: { id } }), `${email} can't join with that link anymore.`);
-        // It may still be on screen, ready to send.
-        if (!problem) setLink((shown) => (shown?.email === email ? null : shown));
+        if (!problem) putAway(email);
         return problem;
       },
     },
@@ -188,7 +207,7 @@ export default function TeamPage() {
         )
       ) : (
         <>
-          {team.canManage && (link ? <InviteLink key={link.url} email={link.email} link={link.url} replaced={link.replaced} onDone={finishInvite} /> : <InviteForm onCreate={createLink} />)}
+          {team.canManage && (link ? <LinkCard key={link.url} {...link} onDone={finishLink} /> : <InviteForm onCreate={(email, role) => makeLink("invite", { email, role }, INVITE_EMAIL_ID)} />)}
 
           <Group title={team.people.length === 1 ? "1 person" : `${team.people.length} people`} titleRef={peopleRef}>
             {team.people.map((person) => (
@@ -198,6 +217,7 @@ export default function TeamPage() {
                 name={person.email}
                 tag={person.you ? "You" : undefined}
                 detail={`${ROLE_INFO[person.role].label} · ${person.openCars === 0 ? "no open cars" : plural(person.openCars, "open car")}`}
+                note={resetNote(person) ?? undefined}
                 actions={team.canManage && !person.you && !person.locked ? personActions(person) : []}
               />
             ))}
@@ -216,6 +236,9 @@ export default function TeamPage() {
               ))}
             </Group>
           )}
+
+          {/* Starts over when something new happens, so it never skips an entry. */}
+          <TeamHistory key={team.history.entries[0]?.id} newest={team.history} reader={you?.email ?? ""} everyone={team.canManage} />
         </>
       )}
 
