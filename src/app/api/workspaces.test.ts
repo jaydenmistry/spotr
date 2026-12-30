@@ -145,6 +145,19 @@ describe("workspaceDb", () => {
   it("won't add history to a lead it can't see", async () => {
     await expect(south.message.create({ data: { leadId: "lead-north", role: "user", content: "x" } })).rejects.toThrow();
     await expect(south.activity.createMany({ data: [{ leadId: "lead-north", type: "x", summary: "x" }] })).rejects.toThrow(/isn't limited/);
+    // Or move its own over there.
+    const mine = await south.message.create({ data: { leadId: "lead-south", role: "user", content: "x" } });
+    await expect(south.message.update({ where: { id: mine.id }, data: { leadId: "lead-north" } })).rejects.toThrow(/for good/);
+  });
+
+  it("keeps password resets with people it can see", async () => {
+    const reset = { tokenHash: "reset", madeBy: "south@example.com", expiresAt: new Date(Date.now() + 60_000) };
+    await expect(south.passwordReset.create({ data: { ...reset, userId: "user-north" } })).rejects.toThrow();
+    const mine = await south.passwordReset.create({ data: { ...reset, userId: "user-south" } });
+    expect(await workspaceDb("north").passwordReset.findMany()).toEqual([]);
+    expect(await workspaceDb("north").passwordReset.deleteMany()).toEqual({ count: 0 });
+    await expect(south.passwordReset.update({ where: { id: mine.id }, data: { userId: "user-north" } })).rejects.toThrow(/for good/);
+    expect(await south.passwordReset.deleteMany()).toEqual({ count: 1 });
   });
 
   it("keeps people and invites inside their own workspace", async () => {
@@ -154,6 +167,7 @@ describe("workspaceDb", () => {
     await expect(south.user.delete({ where: { id: "user-north" } })).rejects.toThrow();
     // Their car can't be taken from the person's side either.
     await expect(south.user.update({ where: { id: "user-south" }, data: { assignedLeads: { connect: { id: "lead-north" } } } })).rejects.toThrow(/from its own side/);
+    await expect(south.user.update({ where: { id: "user-south" }, data: { passwordReset: { connect: { id: "x" } } } })).rejects.toThrow(/from its own side/);
     expect(await south.user.count({ where: { assignedLeads: { none: { stage: "Lost" } } } })).toBe(1);
     const invite = { email: "new@example.com", tokenHash: "hash", invitedBy: "south@example.com", expiresAt: new Date(Date.now() + 60_000) };
     const made = await south.invite.create({ data: { ...invite, workspaceId: "north" } });
@@ -173,6 +187,6 @@ it("no route reaches workspace data through the unlimited client", () => {
   expect(routes.length).toBeGreaterThan(8);
   for (const file of routes) {
     const source = readFileSync(path.join("src/app/api", file), "utf8");
-    expect(source, file).not.toMatch(/\bprisma\.(user|invite|lead|activity|message|buyBox)\b/);
+    expect(source, file).not.toMatch(/\bprisma\.(user|passwordReset|teamEvent|invite|lead|activity|message|buyBox)\b/);
   }
 });
