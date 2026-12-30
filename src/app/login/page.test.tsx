@@ -66,6 +66,12 @@ describe("LoginPage reliability", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/inventory"));
   });
 
+  it("tells someone who just set a password that it's saved", () => {
+    window.history.replaceState(null, "", "/login?saved");
+    render(<LoginPage />);
+    expect(screen.getByRole("status").textContent).toBe("Your new password is saved. Sign in with it.");
+  });
+
   it("explains when there were too many attempts", async () => {
     const user = userEvent.setup();
     signIn.mockResolvedValue({ error: "TooManyAttempts" });
