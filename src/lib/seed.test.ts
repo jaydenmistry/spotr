@@ -18,6 +18,8 @@ const STRONG = "violet-harbor-engine-41";
 const boss = { email: "boss@dealer.example", password: "!", role: "admin", workspaceId: "default" };
 const inviteFrom = (invitedBy: string) => prisma.invite.create({ data: { workspaceId: "default", email: `by-${invitedBy}`, tokenHash: invitedBy, invitedBy, expiresAt: new Date(Date.now() + 60_000) } });
 
+const reset = (email: string, madeBy: string) => prisma.passwordReset.create({ data: { user: { connect: { email } }, tokenHash: `${email}-${madeBy}`, madeBy, expiresAt: new Date(Date.now() + 60_000) } });
+
 beforeEach(async () => {
   await prisma.invite.deleteMany();
   await prisma.user.deleteMany();
@@ -56,16 +58,31 @@ it("puts nobody in charge without a good password, since anyone could have been 
   expect((await accounts())[OWNER]).toEqual({ role: "member", operator: false, sessionVersion: 0 });
 });
 
-it("cancels the owner's invites along with a password that may have leaked", async () => {
+it("cancels the links the owner made along with a password that may have leaked", async () => {
   await prisma.user.create({ data: { email: OWNER, password: bcrypt.hashSync("password", 4), role: "admin", operator: true, workspaceId: "default" } });
   await inviteFrom(OWNER);
+  await reset(boss.email, OWNER);
   await inviteFrom(boss.email);
   seed("password1234");
   expect((await accounts())[OWNER].sessionVersion).toBe(1);
   expect((await prisma.invite.findMany()).map(({ invitedBy }) => invitedBy)).toEqual([boss.email]);
+  expect(await prisma.passwordReset.count()).toBe(0);
 
   await inviteFrom(OWNER);
   seed(STRONG);
   expect((await accounts())[OWNER].sessionVersion).toBe(2);
   expect(await prisma.invite.count({ where: { invitedBy: OWNER } })).toBe(0);
+});
+
+it("cancels a link into an account that's about to run Spotr", async () => {
+  await prisma.user.create({ data: { email: OWNER, password: "!", workspaceId: "default" } });
+  await reset(OWNER, boss.email);
+  seed(STRONG);
+  expect((await accounts())[OWNER]).toMatchObject({ operator: true });
+  expect(await prisma.passwordReset.count()).toBe(0);
+
+  // Even if it already had the right password.
+  await reset(OWNER, boss.email);
+  seed(STRONG);
+  expect(await prisma.passwordReset.count()).toBe(0);
 });

@@ -19,9 +19,18 @@ const WORKSPACE_ID = 'default';
 const OWNER = { role: 'admin', operator: true };
 
 /**
+ * A password that's locked or changed may have been known to someone else, who
+ * could've made themselves a way back in: an invite, or a reset link for a
+ * teammate. A link into this account itself would be one too.
+ */
+const cancelLinks = (email) => [
+  prisma.invite.deleteMany({ where: { invitedBy: email } }),
+  prisma.passwordReset.deleteMany({ where: { OR: [{ madeBy: email }, { user: { email } }] } }),
+];
+
+/**
  * Replaces the password of an owner's account using one of `passwords` with a
- * random hash and bumps sessionVersion, which also signs out its sessions.
- * Whoever got in may have made themselves an invite, so those go too. Only
+ * random hash and bumps sessionVersion, which also signs out its sessions. Only
  * owners are checked, because each one takes a while and a team can be large:
  * anyone who joined by invite had to pick a good password, and accounts from
  * before invites were checked on every start until then.
@@ -35,7 +44,7 @@ async function lockOwnersUsing(passwords, email) {
         const unusable = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
         await prisma.$transaction([
           prisma.user.update({ where: { id: user.id }, data: { password: unusable, sessionVersion: { increment: 1 } } }),
-          prisma.invite.deleteMany({ where: { invitedBy: user.email } }),
+          ...cancelLinks(user.email),
         ]);
         console.error(`Locked ${user.email}: it used a weak or publicly shown password. Set a strong ADMIN_PASSWORD (12+ characters, not a common password) and restart to sign in.`);
         break;
@@ -71,7 +80,11 @@ async function main() {
   }
 
   if (existing && (await bcrypt.compare(password, existing.password))) {
-    await prisma.user.update({ where: { email }, data: OWNER });
+    await prisma.$transaction([
+      prisma.user.update({ where: { email }, data: OWNER }),
+      // Nobody gets into the account that runs Spotr with a link, even one from before it did.
+      prisma.passwordReset.deleteMany({ where: { user: { email } } }),
+    ]);
     console.log(`Admin user ${email} already up to date.`);
   } else {
     const hashed = await bcrypt.hash(password, 12);
@@ -83,8 +96,7 @@ async function main() {
         update: { password: hashed, ...OWNER, sessionVersion: { increment: 1 } },
         create: { email, password: hashed, ...OWNER, workspaceId: WORKSPACE_ID },
       }),
-      // It may be changing because someone else got in, and they could've made themselves an invite.
-      prisma.invite.deleteMany({ where: { invitedBy: email } }),
+      ...cancelLinks(email),
     ]);
     console.log(`Admin user ${email} ${existing ? 'updated' : 'created'}.`);
   }
