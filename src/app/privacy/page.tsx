@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/marketing/LegalPage";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { TEAM_HISTORY_DAYS } from "@/lib/teamHistory";
 import { ARCHIVE_RETENTION_DAYS } from "@/lib/accessRequest";
-import { INVITE_DAYS } from "@/lib/invite";
+import { INVITE_DAYS } from "@/lib/oneTimeLink";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -17,7 +18,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Privacy"
       title="Privacy policy"
-      updated="December 27, 2026"
+      updated="December 30, 2026"
       intro="Spotr collects only what it needs to help dealer buying desks evaluate vehicles. We don't sell personal information, and we don't use it for advertising."
     >
       <h2>What we collect</h2>
@@ -29,7 +30,8 @@ export default function PrivacyPage() {
         <li>
           <strong>Account details.</strong> Your sign-in email and a securely hashed password. A session cookie keeps
           you signed in; it is required for the app to work. If a teammate invites you, we store your email address until
-          you join, they cancel it, or {INVITE_DAYS} days pass without them making you a new link.
+          you join, they cancel it, or {INVITE_DAYS} days pass without them making you a new link. Your
+          team&apos;s admins can also see who joined, changed role, had their password reset or was removed, and who did it, for {TEAM_HISTORY_DAYS} days.
         </li>
         <li>
           <strong>Workspace data.</strong> Vehicle listings from our licensed data provider, and the actions your team

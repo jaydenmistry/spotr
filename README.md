@@ -15,7 +15,7 @@ A used-car manager spends a lot of their day scrolling listings and doing the sa
 - **Dossier.** One sheet per vehicle with the asking price, Spotr's estimated retail range, a recommended max offer, risk flags, follow-ups, and a full activity history.
 - **Pipeline.** A kanban board and a "needs attention" list for deals in progress, with overdue follow-ups pulled to the top.
 - **Inventory.** A searchable, filterable grid of everything that's been pulled in.
-- **Team.** An admin invites people with a link and makes each one a member or an admin. Everyone works from the same cars, and you can see who's on each one.
+- **Team.** An admin invites people with a link and makes each one a member or an admin, and resets a forgotten password the same way. There's a history of who changed what. Everyone works from the same cars, and you can see who's on each one.
 - **Command palette.** Press ⌘K (or Ctrl+K) to jump anywhere or run an action, plus `g` shortcuts for navigation.
 
 ![Opening the top car's dossier from the keyboard, checking its price against similar cars, then jumping to the pipeline with ⌘K and pulling more sample listings](docs/screenshots/demo.webp)
@@ -67,13 +67,15 @@ The tests put two dealerships in one real SQLite database and try every endpoint
 
 The live demo runs on the same thing. Each visitor gets a workspace of their own filled with made-up cars, so they can change anything without affecting anyone else, and it deletes itself a day later.
 
-### Invites that are hard to leak
+### One-time links that are hard to leak
 
 An admin adds someone by making a link and sending it to them. Whoever has that link can join the dealership, so it has to be treated like a password. The secret comes after the `#` in the URL, which is a part browsers never send to a server. So it doesn't show up in access logs, analytics, or the preview a chat app makes. The page reads it and sends it in the body of a request instead. The database only keeps a hash of it, so a leaked backup can't be used to join either. Each link works once, for 7 days, and an admin can cancel it.
 
 Removing someone takes a bit more than deleting their account. It signs them out on their next click and puts their cars back to unassigned, with a note in each car's history. Deals they had in progress stay on the "needs attention" list, so they don't go quiet. If they were an admin, it also cancels every link they made, since otherwise they could've made a spare one and let themselves back in. There are tests for the awkward timing too, like an admin sending one last invite while they're being removed, or two admins removing each other at the same moment.
 
 ![The Team page with made-up people. An admin is about to remove someone, and the row says it will sign them out and unassign their five open cars](docs/screenshots/team.webp)
+
+Password resets use the same kind of link, except it only lasts a day. An admin makes one for a teammate, and using it sets a new password and signs them out everywhere else. The catch is that whoever makes the link could open it themselves and sign in as that person. That's hard to avoid until Spotr can email the link to them directly, so it keeps a record instead. Every time someone joins, changes role, is removed or has their password reset, the team's history says who did it. Admins can read all of it but can't edit or delete any of it, everyone can see the entries about themselves, and it stays for 90 days even if the account is gone. The account that runs Spotr can't be reset with a link at all.
 
 Being an admin only covers your own dealership. Reading the access requests that come in from the public site is a separate permission, and only the setup script can give it out.
 
@@ -108,7 +110,7 @@ The app runs as a single Docker container with SQLite on a mounted volume. That'
 
 - **Roles checked on the server.** Admin-only routes re-check the user's role in the database on every request, so editing the session cookie doesn't get you anything.
 - **Sessions that can be revoked.** Each user has a session version. Changing a password bumps it, which signs out every existing session on its next request. Idle sessions expire after 12 hours.
-- **Strict CSP.** The dashboard, login and invite pages use a per-request nonce, so a script that wasn't sent by the server can't run. Marketing pages stay statically generated with a separate policy, and a test checks the two don't drift apart.
+- **Strict CSP.** The dashboard, login, invite and reset pages use a per-request nonce, so a script that wasn't sent by the server can't run. Marketing pages stay statically generated with a separate policy, and a test checks the two don't drift apart.
 - **Seller privacy.** Spotr only stores the seller info a buyer actually needs, error reports are scrubbed before they're sent, and listing photos load without sending a referrer to the dealer's site.
 
 ## How I use AI
@@ -133,7 +135,7 @@ npm run test:inventory    # inventory page suite
 npm run build && npm run test:e2e:docker   # Playwright end-to-end and visual regression
 ```
 
-There are over 500 unit and component tests covering scoring, valuation, workspace isolation, invites and roles, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, inviting and removing a teammate, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and about 75 on the simulated slow phone, both measured on a machine without a GPU.
+There are over 500 unit and component tests covering scoring, valuation, workspace isolation, invites and roles, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, inviting and removing a teammate, resetting a password, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and about 75 on the simulated slow phone, both measured on a machine without a GPU.
 
 ## Running locally
 
@@ -180,6 +182,7 @@ src/
     dashboard/     feed, pipeline, inventory, buy box, team, access requests
     demo/          starts a visitor's private demo
     invite/        where an invite link lands
+    reset/         where a password reset link lands
     api/           leads, feed actions, follow-ups, Marketcheck pull, similar cars, team, auth
   components/      dashboard, command palette, marketing and shared UI
   lib/             scoring, valuation, workspaces, team, buy box, follow-ups, auth, CSP, motion (mostly pure and unit tested)

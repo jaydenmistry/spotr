@@ -12,7 +12,7 @@ Separately, `prisma/migrate.js` saves `prod.db.pre-migrate-<time>` next to the d
 
 Backup files are readable by the container's owner only, since they hold password hashes and lead data.
 
-The first run of each UTC day takes the copy, so a restore can lose up to a day of changes. These copies are on the same disk as the database, so they cover a bad migration or a mistaken deletion, not a lost server. `/api/health/backups` returns 200 while the newest copy is under 26 hours old, and 503 when it's older, missing, or can't be checked. `.github/workflows/uptime.yml` checks it and `/api/health` about every 30 minutes, and GitHub emails you when a run fails (Settings → Notifications → Actions on GitHub controls that email). GitHub can start a run late or skip one, and it turns the schedule off after 60 days without commits, so turn it back on from the Actions tab if that happens. Any other uptime monitor pointed at both URLs works too. It's separate from `/api/health` on purpose: Docker's healthcheck uses that one, and a backup problem shouldn't get the app restarted.
+The first run of each UTC day takes the copy, so a restore can lose up to a day of changes. These copies are on the same disk as the database, so they cover a bad migration or a mistaken deletion, not a lost server. `/api/health/backups` returns 200 while the newest copy is under 26 hours old, and 503 when it's older, missing, or can't be checked. `.github/workflows/uptime.yml` checks it and `/api/health`, and GitHub emails you when a run fails (Settings → Notifications → Actions on GitHub controls that email). It's scheduled every 30 minutes, but GitHub skips most of those: in its first days it ran about every 6 hours. That's enough to notice a missed daily backup, not to hear about an outage quickly. For that, point a real uptime monitor at both URLs, from a machine other than the one Spotr runs on. GitHub also turns the schedule off after 60 days without commits, so turn it back on from the Actions tab if that happens. It's separate from `/api/health` on purpose: Docker's healthcheck uses that one, and a backup problem shouldn't get the app restarted.
 
 The check only looks at how old the newest copy is, not what's in it. If the volume is ever lost, the app starts with an empty database and backs that up straight away, so the check still passes.
 
@@ -51,12 +51,12 @@ A seller deletion (docs/seller-data-requests.md) removes the rows from `prod.db`
 
    For an off-server copy, download it from R2 first and copy it in the same way.
 3. Start the app. `migrate.js` applies any migrations newer than the backup, the seed re-applies `ADMIN_PASSWORD`, and `/api/health` should return ok.
-4. Sign everyone out and cancel every invite, because sessions and links that stopped working after the backup was taken are valid again in the old file:
+4. Sign everyone out and cancel every invite and reset link, because sessions and links that stopped working after the backup was taken are valid again in the old file:
 
    ```sh
-   node -e 'const db = new (require("@prisma/client").PrismaClient)(); db.$transaction([db.user.updateMany({ data: { sessionVersion: { increment: 1 } } }), db.invite.deleteMany()]).then(() => console.log("done"))'
+   node -e 'const db = new (require("@prisma/client").PrismaClient)(); db.$transaction([db.user.updateMany({ data: { sessionVersion: { increment: 1 } } }), db.invite.deleteMany(), db.passwordReset.deleteMany()]).then(() => console.log("done"))'
    ```
 
-   Then check the Team page. Anyone removed since the backup has their account back, and anyone made a member is an admin again, so redo both.
+   Then check the Team page. Anyone removed since the backup has their account back, and anyone made a member is an admin again, so redo both. Passwords are the ones from the backup too, so if someone's was reset because it leaked, reset it again.
 5. Re-run every seller deletion recorded after the backup's date (the request log from docs/seller-data-requests.md, step 4). The restored file still has those rows, and their VINs are missing from the suppression list.
 6. Once everything checks out, delete the `prod.db.broken-*` file.
