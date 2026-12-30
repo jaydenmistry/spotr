@@ -29,7 +29,7 @@ for (const { name, path } of PUBLIC_PAGES) {
 
 // Signed out: the shared storage state would redirect away from login, and
 // change what an invite says.
-for (const { name, path } of [{ name: "login", path: "/login" }, { name: "invite", path: "/invite#e2e-invite" }]) {
+for (const { name, path } of [{ name: "login", path: "/login" }, { name: "invite", path: "/invite#e2e-invite" }, { name: "reset", path: "/reset#e2e-reset" }]) {
   test(`public: ${name}`, async ({ browser, theme }) => {
     const context = await browser.newContext({ storageState: undefined, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -60,8 +60,18 @@ test("public: demo", async ({ browser, theme, viewport, isMobile, deviceScaleFac
   await context.close();
 });
 
+// The journeys in flows.spec.ts add to the team's history, so the picture has its own.
+const TEAM_HISTORY = [
+  { id: "2", type: "password_reset", actor: "casey@spotr.test", person: "morgan@spotr.test", role: "member", at: "2026-01-02T14:00:00Z" },
+  { id: "1", type: "joined", actor: "e2e@spotr.test", person: "casey@spotr.test", role: "admin", at: "2026-01-01T14:00:00Z" },
+];
+
 for (const { name, path } of APP_PAGES) {
   test(`app: ${name}`, async ({ page }) => {
+    await page.route("**/api/team", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), history: { entries: TEAM_HISTORY, more: false } } });
+    });
     await page.goto(path);
     await settle(page);
     await pinTimestamps(page);

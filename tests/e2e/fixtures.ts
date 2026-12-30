@@ -31,7 +31,7 @@ export function timeSensitive(page: Page) {
  */
 export async function pinTimestamps(page: Page) {
   await page.evaluate(() => {
-    for (const el of document.querySelectorAll("span.tabular")) {
+    for (const el of document.querySelectorAll("span.tabular, time")) {
       if (/\b(AM|PM)\b/.test(el.textContent ?? "")) el.textContent = "Jan 1, 9:00 AM";
     }
   });

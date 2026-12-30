@@ -113,13 +113,66 @@ test("team: an admin invites someone, they join and work, and removing them sign
   await late.close();
 
   await page.reload();
-  const row = page.getByRole("listitem").filter({ hasText: "sam@ortizmotors.example" });
+  const row = page.getByRole("region", { name: /people$/ }).getByRole("listitem").filter({ hasText: "sam@ortizmotors.example" });
   await row.getByRole("button", { name: /^Remove/ }).click();
   await row.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(row).toHaveCount(0);
   await sam.goto("/dashboard/team");
   await expect(sam).toHaveURL(/\/login/);
   await context.close();
+});
+
+test("password reset: an admin makes a link, and using it swaps the password and ends old sessions", async ({ page, browser }) => {
+  const [email, oldPassword, newPassword] = ["kit@ortizmotors.example", "copper-meadow-lantern-7", "velvet-orbit-canyon-3"];
+  const signIn = async (visitor: typeof page, password: string) => {
+    await visitor.goto("/login");
+    await visitor.getByLabel("Email").fill(email);
+    await visitor.getByLabel("Password").fill(password);
+    await visitor.getByRole("button", { name: /sign in/i }).click();
+  };
+  const { token } = await (await page.request.post("/api/team/invites", { data: { email, role: "member" } })).json();
+  const old = await browser.newContext({ storageState: undefined });
+  expect((await old.request.post("/api/invites/accept", { data: { token, password: oldPassword } })).status()).toBe(201);
+  const oldPage = await old.newPage();
+  await signIn(oldPage, oldPassword);
+  await expect(oldPage).toHaveURL(/\/dashboard/);
+
+  await page.goto("/dashboard/team");
+  const row = page.getByRole("region", { name: /people$/ }).getByRole("listitem").filter({ hasText: email });
+  await row.getByRole("button", { name: /^Reset password/ }).click();
+  const link = await page.getByRole("textbox", { name: "Password reset link" }).inputValue();
+  expect(link).toMatch(/\/reset#[\w-]{43}$/);
+  await expect(row.getByText("Reset link from you")).toBeVisible();
+
+  const fresh = await browser.newContext({ storageState: undefined });
+  const urls: string[] = [];
+  fresh.on("request", (request) => urls.push(request.url()));
+  const kit = await fresh.newPage();
+  await kit.goto(link);
+  await kit.getByLabel("New password").fill(newPassword);
+  await kit.getByRole("button", { name: "Save and sign in" }).click();
+  await expect(kit).toHaveURL(/\/dashboard\/feed$/);
+  expect(urls.filter((url) => url.split("#")[0].includes(link.split("#")[1]))).toEqual([]);
+  // They can see who did it.
+  await kit.goto("/dashboard/team");
+  await expect(kit.getByRole("region", { name: "Changes to your account" }).getByText("Your password was reset with a link from e2e@spotr.test")).toBeVisible();
+
+  // Where they were signed in with the old one, they aren't anymore, and it won't get them back in.
+  await oldPage.goto("/dashboard/team");
+  await expect(oldPage).toHaveURL(/\/login/);
+  await signIn(oldPage, oldPassword);
+  await expect(oldPage.getByText("That email and password don't match.")).toBeVisible();
+
+  const { people } = await (await page.request.get("/api/team")).json();
+  const { id } = people.find((person: { email: string }) => person.email === email);
+  expect((await page.request.delete(`/api/team?id=${id}`)).ok()).toBe(true);
+  // Even once they're gone.
+  await page.reload();
+  const history = page.getByRole("region", { name: "Recent changes" });
+  await expect(history.getByText(`${email}'s password was reset with a link from you`)).toBeVisible();
+  await expect(history.getByText(`You removed ${email}`)).toBeVisible();
+  await old.close();
+  await fresh.close();
 });
 
 test("every dashboard page has its own tab title", async ({ page }) => {
@@ -133,7 +186,7 @@ test("cache headers: pages stay fresh, and nothing missing is remembered", async
   const cacheControl = async (path: string) => (await request.get(path)).headers()["cache-control"];
   // No-Transform keeps Cloudflare from injecting a script the CSP would block,
   // but written in lowercase it would also turn off our own compression.
-  for (const path of ["/", "/privacy", "/login", "/invite"]) {
+  for (const path of ["/", "/privacy", "/login", "/invite", "/reset"]) {
     expect(await cacheControl(path)).toMatch(/no-transform/i);
     expect((await request.get(path)).headers()["content-encoding"]).toBe("gzip");
   }
@@ -142,7 +195,7 @@ test("cache headers: pages stay fresh, and nothing missing is remembered", async
   expect(await cacheControl("/photos/ferrari-458-960.webp")).toContain("max-age=2592000");
 });
 
-test("strict CSP: signed-in pages, login and invites run with no policy violations", async ({ page, browser }) => {
+test("strict CSP: signed-in pages, login and one-time links run with no policy violations", async ({ page, browser }) => {
   const violations: string[] = [];
   const watch = (p: typeof page) =>
     p.on("console", (message) => {
@@ -163,8 +216,10 @@ test("strict CSP: signed-in pages, login and invites run with no policy violatio
   watch(login);
   await login.goto("/login");
   await expect(login.getByLabel("Password")).toBeEditable();
-  expect((await login.goto("/invite#e2e-invite"))?.headers()["content-security-policy"]).toMatch(/'nonce-[^']+'/);
-  await expect(login.getByLabel("New password")).toBeEditable();
+  for (const link of ["/invite#e2e-invite", "/reset#e2e-reset"]) {
+    expect((await login.goto(link))?.headers()["content-security-policy"]).toMatch(/'nonce-[^']+'/);
+    await expect(login.getByLabel("New password")).toBeEditable();
+  }
   await context.close();
   expect(violations).toEqual([]);
 });
