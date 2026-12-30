@@ -119,7 +119,7 @@ describe("InvitePage", () => {
     render(<InvitePage />);
     await userEvent.type(await screen.findByLabelText("New password"), PASSWORD);
     await userEvent.click(screen.getByRole("button", { name: "Join" }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login?saved"));
   });
 
   it("warns someone who's already signed in that this switches accounts", async () => {

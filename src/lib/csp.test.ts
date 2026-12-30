@@ -57,7 +57,7 @@ describe("content security policy", () => {
   it("leaves exactly the proxy's routes out of the static policy", async () => {
     const { source } = await staticPolicy();
     const pattern = new RegExp(`^${source}$`);
-    for (const path of ["/", "/privacy", "/request-access", "/loginx", "/dashboards", "/invited", "/api/health", "/api/invites/open"]) {
+    for (const path of ["/", "/privacy", "/request-access", "/loginx", "/dashboards", "/invited", "/resets", "/api/health", "/api/invites/open", "/api/resets/open"]) {
       expect(pattern.test(path), path).toBe(true);
     }
     for (const path of ["/login/x", "/dashboard/feed", ...proxyConfig.matcher.map((route) => route.replace("/:path*", ""))]) {

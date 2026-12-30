@@ -33,5 +33,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Exact complement of the static CSP's source in next.config.ts.
-  matcher: ["/dashboard/:path*", "/login/:path*", "/invite/:path*"],
+  matcher: ["/dashboard/:path*", "/login/:path*", "/invite/:path*", "/reset/:path*"],
 };
