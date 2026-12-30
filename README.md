@@ -73,9 +73,9 @@ An admin adds someone by making a link and sending it to them. Whoever has that 
 
 Removing someone takes a bit more than deleting their account. It signs them out on their next click and puts their cars back to unassigned, with a note in each car's history. Deals they had in progress stay on the "needs attention" list, so they don't go quiet. If they were an admin, it also cancels every link they made, since otherwise they could've made a spare one and let themselves back in. There are tests for the awkward timing too, like an admin sending one last invite while they're being removed, or two admins removing each other at the same moment.
 
-![The Team page with made-up people. An admin is about to remove someone, and the row says it will sign them out and unassign their five open cars](docs/screenshots/team.webp)
-
 Password resets use the same kind of link, except it only lasts a day. An admin makes one for a teammate, and using it sets a new password and signs them out everywhere else. The catch is that whoever makes the link could open it themselves and sign in as that person. That's hard to avoid until Spotr can email the link to them directly, so it keeps a record instead. Every time someone joins, changes role, is removed or has their password reset, the team's history says who did it. Admins can read all of it but can't edit or delete any of it, everyone can see the entries about themselves, and it stays for 90 days even if the account is gone. The account that runs Spotr can't be reset with a link at all.
+
+![The Team page with made-up people. An admin is about to remove someone, another person has a reset link waiting, and the history at the bottom says who did what](docs/screenshots/team.webp)
 
 Being an admin only covers your own dealership. Reading the access requests that come in from the public site is a separate permission, and only the setup script can give it out.
 
