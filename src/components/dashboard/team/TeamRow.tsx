@@ -29,14 +29,20 @@ export function TeamRow({ icon, name, tag, detail, note, actions = [] }: { icon:
   const actionsRef = useRef<HTMLDivElement>(null);
   const question = asking === null ? undefined : actions[asking]?.confirm;
 
-  // The question replaces the buttons, so the keyboard goes to the safe answer.
+  /** The button the keyboard goes back to once the question is gone. */
+  const returnTo = useRef<number | null>(null);
+
+  // The question and the buttons replace each other, so the keyboard has to
+  // follow. An effect, because by then whichever is next is really there.
   useEffect(() => {
     if (asking !== null) neverMindRef.current?.focus();
+    else if (returnTo.current !== null) actionsRef.current?.querySelectorAll<HTMLButtonElement>("button")[returnTo.current]?.focus();
+    returnTo.current = null;
   }, [asking]);
 
   const close = (index: number, keepFocus: boolean) => {
+    returnTo.current = keepFocus ? index : null;
     setAsking(null);
-    if (keepFocus) requestAnimationFrame(() => actionsRef.current?.querySelectorAll<HTMLButtonElement>("button")[index]?.focus());
   };
 
   // Busy buttons ignore clicks instead of being disabled, which would drop the keyboard's place.
