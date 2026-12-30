@@ -25,6 +25,7 @@ model Workspace {
   expiresAt DateTime?
   users     User[]
   invites   Invite[]
+  history   TeamEvent[]
   leads     Lead[]
   buyBox    BuyBox?
 
@@ -46,6 +47,7 @@ model User {
   workspaceId    String
   workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   assignedLeads  Lead[]
+  passwordReset  PasswordReset?
 
   @@index([workspaceId])
 }
@@ -68,6 +70,41 @@ model Invite {
   // Inviting someone again replaces their last link.
   @@unique([workspaceId, email])
   @@index([expiresAt])
+}
+
+// A link an admin made so a teammate can set a new password, once. Only the
+// token's hash is stored, like an invite's, and it's deleted the same way.
+model PasswordReset {
+  id        String   @id @default(cuid())
+  // One at a time: making another replaces it.
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  // The admin's email when they made it: a label, not a key.
+  madeBy    String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+}
+
+// What happened to a workspace's team, and who did it: joined, role_changed,
+// password_reset or removed (src/lib/teamHistory.ts). Whoever makes a reset
+// link could use it themselves, so this is what keeps that from being secret.
+// Append-only, written in the same transaction as the change, like Activity.
+// Both people are emails rather than relations, so it outlives their accounts.
+model TeamEvent {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  type        String
+  // Whoever did it, or made the link that did.
+  actor       String
+  person      String
+  // The role they joined with or were given.
+  role        String?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([createdAt])
 }
 
 // Dealership acquisition criteria: at most one row per workspace, whose id is
