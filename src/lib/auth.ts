@@ -16,6 +16,8 @@ const DEMOS_PER_HOUR = 5;
 const ALL_DEMOS_PER_HOUR = 300;
 /** Room to try everything, and a lid on how much a bot can write. */
 const DEMO_WRITES_PER_DAY = 400;
+/** Room to bring in a whole desk. Each admin has their own, so one of them can't use up what the others need to stop them. */
+const TEAM_CHANGES_PER_HOUR = 60;
 const HOUR_MS = 60 * 60 * 1000;
 
 // Checked when the email doesn't exist, so the response takes as long as it
@@ -126,6 +128,7 @@ export const authOptions: AuthOptions = {
         session.user.role = token.role;
         session.user.operator = token.operator;
         session.user.workspaceId = token.workspaceId;
+        session.user.sessionVersion = token.sessionVersion;
         session.user.demo = token.demo;
       }
       return session;
@@ -137,6 +140,8 @@ export interface Member {
   id: string;
   email: string;
   workspaceId: string;
+  /** Falls behind the database's once their password changes, which ends this session (see asAdmin() in src/lib/team.ts). */
+  sessionVersion: number;
   /** A visitor trying the public demo: sample cars only. */
   demo: boolean;
   /** Reaches this member's workspace and nothing else. */
@@ -149,7 +154,8 @@ export async function requireMember(): Promise<Member | { response: NextResponse
   if (!user?.id || !user.email || !user.workspaceId) {
     return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
-  return { id: user.id, email: user.email, workspaceId: user.workspaceId, demo: user.demo === true, db: workspaceDb(user.workspaceId) };
+  const { id, email, workspaceId, sessionVersion = -1 } = user;
+  return { id, email, workspaceId, sessionVersion, demo: user.demo === true, db: workspaceDb(workspaceId) };
 }
 
 /** requireMember() for routes that change something, with a daily lid on what one demo can write. */
@@ -166,13 +172,18 @@ export async function isAdminNow(userId: string): Promise<boolean> {
 }
 
 /**
- * Gate for managing a workspace's own people. Re-checks the role in the
- * database rather than trusting the session's copy.
+ * Gate for changing a workspace's own people. Re-checks the role in the
+ * database rather than trusting the session's copy, and limits how much one
+ * person can change in an hour.
  */
 export async function requireAdmin(): Promise<Member | { response: NextResponse }> {
   const member = await requireMember();
-  if ("response" in member || (await isAdminNow(member.id))) return member;
-  return { response: NextResponse.json({ error: "Only an admin can do that." }, { status: 403 }) };
+  if ("response" in member) return member;
+  if (!(await isAdminNow(member.id))) {
+    return { response: NextResponse.json({ error: "Only an admin can do that." }, { status: 403 }) };
+  }
+  if (rateLimit(`team-changes:${member.id}`, TEAM_CHANGES_PER_HOUR, HOUR_MS)) return member;
+  return { response: NextResponse.json({ error: "That's a lot of changes for one hour. Try again a bit later." }, { status: 429 }) };
 }
 
 /**

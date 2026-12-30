@@ -21,6 +21,7 @@ declare module "next-auth" {
       /** Runs Spotr itself, so sees access requests (User.operator). */
       operator?: boolean;
       workspaceId?: string;
+      sessionVersion?: number;
       /** Signed in to the public demo rather than a dealership's workspace. */
       demo?: boolean;
     };
