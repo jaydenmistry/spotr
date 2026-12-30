@@ -5,9 +5,9 @@ export const ROLES = ["admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Shown where someone picks a role. */
-export const ROLE_INFO: Record<Role, { label: string; about: string }> = {
-  member: { label: "Member", about: "Members can claim and work any car, pull listings, and change the buy box." },
-  admin: { label: "Admin", about: "Admins can also take over or release someone else's car, and manage the team." },
+export const ROLE_INFO: Record<Role, { label: string; one: string; about: string }> = {
+  member: { label: "Member", one: "a member", about: "Members can claim and work any car, pull listings, and change the buy box." },
+  admin: { label: "Admin", one: "an admin", about: "Admins can also take over or release someone else's car, and manage the team." },
 };
 
 export function isRole(value: unknown): value is Role {
