@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { ArrowRight, Lock, Mail } from "lucide-react";
 import { AuthCard, AuthField, AuthHeading, SubmitButton } from "@/components/auth/AuthCard";
 import { FormError } from "@/components/ui/FormError";
+import { useEarlyInput } from "@/components/ui/useEarlyInput";
 import { afterLogin, loginErrorMessage } from "@/lib/login";
 import Link from "next/link";
 
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const formRef = useEarlyInput<HTMLFormElement>(({ type, value }) => (type === "password" ? setPassword(value) : setEmail(value)));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +58,7 @@ export default function LoginPage() {
         </p>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <form ref={formRef} method="dialog" onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <AuthField label="Email" icon={Mail} type="email" autoComplete="email" required {...invalid} value={email} onChange={(e) => setEmail(e.target.value)} />
         <div>
           <AuthField label="Password" icon={Lock} type="password" autoComplete="current-password" required {...invalid} value={password} onChange={(e) => setPassword(e.target.value)} />

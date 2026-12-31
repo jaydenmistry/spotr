@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderAfterEarlyInput } from "@/test/earlyInput";
 
 const signIn = vi.fn();
 const push = vi.fn();
@@ -53,6 +54,16 @@ describe("LoginPage reliability", () => {
       expect.objectContaining({ email: "buyer@example.com", password: "s3cret-typed", redirect: false })
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  it("signs in with what was filled in before the page was ready", async () => {
+    signIn.mockResolvedValue({ error: null });
+    renderAfterEarlyInput(<LoginPage />, (page) => {
+      page.querySelector<HTMLInputElement>("[type=email]")!.value = "buyer@example.com";
+      page.querySelector<HTMLInputElement>("[type=password]")!.value = "s3cret-early";
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: /sign in/i }));
+    expect(signIn).toHaveBeenCalledWith("credentials", expect.objectContaining({ email: "buyer@example.com", password: "s3cret-early" }));
   });
 
   it("returns to the page that asked for sign-in", async () => {
