@@ -184,9 +184,9 @@ export interface ActivityRecord {
   createdAt: string;
 }
 
-/** An activity's summary as one person reads it: their own address becomes "you". */
+/** An activity's summary as one person reads it: their own address becomes "you". Only whole words, since fred@ also contains ed@. */
 export function summaryFor(viewer: string | null | undefined, summary: string): string {
-  return viewer ? summary.replace(viewer, "you") : summary;
+  return summary.split(" ").map((word) => (word === viewer ? "you" : word)).join(" ");
 }
 
 export function parseActivityDetail(detail: string | null): Record<string, unknown> | null {

@@ -14,6 +14,7 @@ import {
   OFFER_MAX_USD,
   outcomeReasonLabel,
   parseActivityDetail,
+  summaryFor,
   validateDueDate,
   validateNextActionText,
   validateNote,
@@ -171,6 +172,16 @@ describe("parseActivityDetail", () => {
     expect(parseActivityDetail("[1,2]")).toBeNull();
     expect(parseActivityDetail("not json")).toBeNull();
     expect(parseActivityDetail(null)).toBeNull();
+  });
+});
+
+describe("summaryFor", () => {
+  it("calls the reader you, and leaves everyone else's address alone", () => {
+    const summary = "Reassigned from ed@north.example to fred@north.example";
+    expect(summaryFor("ed@north.example", summary)).toBe("Reassigned from you to fred@north.example");
+    expect(summaryFor("fred@north.example", summary)).toBe("Reassigned from ed@north.example to you");
+    expect(summaryFor("ed@north.example", "Assigned to fred@north.example")).toBe("Assigned to fred@north.example");
+    expect(summaryFor(null, summary)).toBe(summary);
   });
 });
 
