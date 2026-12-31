@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Eye, FilterX, Keyboard, Radar, RefreshCw, Search, ThumbsDown, Undo2 } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Eye, FilterX, Keyboard, Radar, RefreshCw, Search, ThumbsDown, Undo2, X } from "lucide-react";
 import OpportunityCard from "@/components/dashboard/feed/OpportunityCard";
 import LeadModal from "@/components/dashboard/modal/LeadModal";
 import OutcomeReasonDialog from "@/components/dashboard/OutcomeReasonDialog";
@@ -548,20 +548,34 @@ function FeedPageContent() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={spring.snappy}
-            style={{ overflow: "hidden" }}
+            // Stays in view, since the card it's about can be far down the page. 72 clears the bar on phones.
+            style={{ overflow: "hidden", position: "sticky", top: 72, zIndex: 10 }}
           >
             <div
               style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
                 marginBottom: 16,
                 padding: "11px 16px",
                 borderRadius: "var(--radius-md)",
-                background: "rgba(var(--red-rgb), 0.1)",
+                background: "linear-gradient(rgba(var(--red-rgb), 0.1), rgba(var(--red-rgb), 0.1)), var(--bg-card)",
                 boxShadow: "inset 0 0 0 1px rgba(var(--red-rgb), 0.28)",
                 fontSize: 13,
                 color: "var(--red)",
               }}
             >
               {actionError}
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setActionError(null)}
+                className="pressable"
+                style={{ display: "grid", placeItems: "center", width: 28, height: 28, margin: "-4px -8px -4px 0", flexShrink: 0, border: "none", borderRadius: 999, background: "none", color: "inherit", cursor: "pointer" }}
+              >
+                <X style={{ width: 15, height: 15 }} aria-hidden="true" />
+              </button>
             </div>
           </motion.div>
         )}

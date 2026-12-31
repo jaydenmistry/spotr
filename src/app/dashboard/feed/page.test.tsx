@@ -186,7 +186,9 @@ describe("Feed keyboard shortcuts", () => {
     expect(screen.getByRole("button", { name: "Take over" })).toBeTruthy();
     await user.keyboard("ja");
     expect(axios.post).toHaveBeenCalledWith("/api/leads/action", { leadId: "lead-01", action: "assign" });
-    expect(await screen.findByText("Someone changed this lead's assignment. Refresh and try again.")).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toBe("Someone changed this lead's assignment. Refresh and try again.");
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     (axios.isAxiosError as unknown as Mock).mockReturnValue(false);
   });
 
