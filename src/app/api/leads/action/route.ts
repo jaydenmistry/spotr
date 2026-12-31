@@ -22,6 +22,11 @@ interface ActionEffect {
   noop: boolean;
 }
 
+interface Person {
+  id: string;
+  email: string;
+}
+
 function getActionEffect(
   action: FeedAction,
   lead: {
@@ -33,7 +38,9 @@ function getActionEffect(
     outcomeReason: string | null;
     outcomeNote: string | null;
   },
-  actor: { id: string; email: string },
+  actor: Person,
+  /** Who an "assign" gives the lead to. */
+  assignee: Person,
   outcome: { reason: OutcomeReasonCode; note: string | null } | null,
   now: Date
 ): ActionEffect {
@@ -87,14 +94,13 @@ function getActionEffect(
         activity: { type: "restored", summary: "Restored from Passed" },
       };
     case "assign": {
-      const previous = lead.assignedToId && lead.assignedToId !== actor.id ? lead.assignee?.email : undefined;
+      const previous = lead.assignedToId && lead.assignee?.email;
       return {
-        noop: lead.assignedToId === actor.id,
-        // Assigns to the signed-in user; there's no picker for teammates yet.
-        data: { assignee: { connect: { id: actor.id } } },
+        noop: lead.assignedToId === assignee.id,
+        data: { assignee: { connect: { id: assignee.id } } },
         activity: {
           type: "assigned",
-          summary: previous ? `Reassigned from ${previous} to ${actor.email}` : `Assigned to ${actor.email}`,
+          summary: previous ? `Reassigned from ${previous} to ${assignee.email}` : `Assigned to ${assignee.email}`,
         },
       };
     }
@@ -129,9 +135,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const { leadId, action, reason, note } = (body ?? {}) as {
+  const { leadId, action, assigneeId, reason, note } = (body ?? {}) as {
     leadId?: unknown;
     action?: unknown;
+    assigneeId?: unknown;
     reason?: unknown;
     note?: unknown;
   };
@@ -145,6 +152,10 @@ export async function POST(request: Request) {
       { error: `action must be one of: ${FEED_ACTIONS.join(", ")}` },
       { status: 400 }
     );
+  }
+
+  if (action === "assign" && assigneeId !== undefined && typeof assigneeId !== "string") {
+    return NextResponse.json({ error: "assigneeId must be a teammate's id" }, { status: 400 });
   }
 
   // Passing requires a standardized outcome reason (+ optional note).
@@ -195,7 +206,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // A lead someone else is working can only be taken over or released by an
+    // A lead someone else is working can only be reassigned or released by an
     // admin (role re-read from the DB, like requireAdmin).
     if ((action === "assign" || action === "unassign") && lead.assignedToId && lead.assignedToId !== actorId) {
       if (!(await isAdminNow(actorId))) {
@@ -206,7 +217,18 @@ export async function POST(request: Request) {
       }
     }
 
-    const effect = getActionEffect(action, lead, { id: actorId, email: actor }, outcome, new Date());
+    // "assign" claims the lead, or gives it to a teammate. `db` only finds people in this workspace.
+    const you: Person = { id: actorId, email: actor };
+    let assignee = you;
+    if (action === "assign" && typeof assigneeId === "string" && assigneeId !== actorId) {
+      const teammate = await db.user.findUnique({ where: { id: assigneeId }, select: { id: true, email: true } });
+      if (!teammate) {
+        return NextResponse.json({ error: "They're not on your team anymore." }, { status: 404 });
+      }
+      assignee = teammate;
+    }
+
+    const effect = getActionEffect(action, lead, you, assignee, outcome, new Date());
 
     // No-op: state already matches — return the lead untouched, no activity.
     if (effect.noop) {

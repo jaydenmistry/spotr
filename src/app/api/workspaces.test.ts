@@ -97,6 +97,17 @@ describe("your own workspace", () => {
     expect(activities.map((row: { summary: string }) => row.summary)).toEqual(["Note added", "Assigned to north@example.com", "Note from north"]);
   });
 
+  it("lets you give a car to a teammate, but not to someone at another dealership", async () => {
+    await prisma.user.create({ data: { id: "user-casey", email: "casey@example.com", password: "!", workspaceId: "north" } });
+    signInAs("north");
+    const give = (assigneeId: string) => action.POST(send("POST", { leadId: "lead-north", action: "assign", assigneeId }));
+    expect((await give("user-south")).status).toBe(404);
+    expect(await (await give("user-casey")).json()).toMatchObject({ assignedTo: "casey@example.com" });
+    // It's Casey's now, so a member can't take it back.
+    expect((await give("user-north")).status).toBe(403);
+    expect(await prisma.lead.findUnique({ where: { id: "lead-north" } })).toMatchObject({ assignedToId: "user-casey" });
+  });
+
   it("has its own buy box", async () => {
     signInAs("north");
     await buybox.PUT(send("PUT", { maxMileage: 45000, targetMinGross: 4000, radiusMiles: 50 }));

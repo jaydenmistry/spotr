@@ -343,3 +343,48 @@ describe("POST /api/leads/action", () => {
     expect((await res.json()).assignedTo).toBeNull();
   });
 });
+
+describe("giving a lead to a teammate", () => {
+  const unassigned = activeLead;
+  const mine = { ...activeLead, assignedToId: "u1", assignee: { email: "buyer@spotr.test" } };
+  const theirs = { ...activeLead, assignedToId: "u2", assignee: { email: "morgan@spotr.test" } };
+
+  /** Someone with this role gives the lead to `assigneeId`. Casey (u3) is on the team. */
+  const give = (lead: object, role: string, assigneeId: unknown = "u3") => {
+    (prisma.lead.findUnique as Mock).mockResolvedValue(lead);
+    (prisma.lead.update as Mock).mockResolvedValue({ id: "l1", assignee: { email: "casey@spotr.test" } });
+    (prisma.user.findUnique as Mock).mockImplementation(async ({ where }) => ({ u1: { role }, u3: { id: "u3", email: "casey@spotr.test" } })[where.id as string] ?? null);
+    return post({ leadId: "l1", action: "assign", assigneeId });
+  };
+
+  it.each([
+    ["a member gives one nobody has", unassigned, "member", "Assigned to casey@spotr.test"],
+    ["a member hands over their own", mine, "member", "Reassigned from buyer@spotr.test to casey@spotr.test"],
+    ["an admin moves someone else's", theirs, "admin", "Reassigned from morgan@spotr.test to casey@spotr.test"],
+  ])("%s, and the history says who did it", async (_name, lead, role, summary) => {
+    const res = await give(lead, role);
+    expect(res.status).toBe(200);
+    expect((await res.json()).assignedTo).toBe("casey@spotr.test");
+    expect((prisma.lead.update as Mock).mock.calls[0][0]).toMatchObject({
+      where: { id: "l1", assignedToId: lead.assignedToId },
+      data: { assignee: { connect: { id: "u3" } } },
+    });
+    expect((prisma.activity.create as Mock).mock.calls[0][0].data).toMatchObject({ type: "assigned", summary, actor: "buyer@spotr.test" });
+  });
+
+  it.each([
+    ["a member moving someone else's", theirs, "member", "u3", 403],
+    ["someone who isn't on the team", unassigned, "admin", "gone", 404],
+    ["an id that isn't one", unassigned, "admin", null, 400],
+    ["an id that isn't one", unassigned, "admin", { not: "" }, 400],
+  ])("refuses %s, and writes nothing", async (_name, lead, role, assigneeId, status) => {
+    expect((await give(lead, role, assigneeId)).status).toBe(status);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when they already have it", async () => {
+    const res = await give({ ...theirs, assignedToId: "u3", assignee: { email: "casey@spotr.test" } }, "admin");
+    expect((await res.json()).assignedTo).toBe("casey@spotr.test");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
