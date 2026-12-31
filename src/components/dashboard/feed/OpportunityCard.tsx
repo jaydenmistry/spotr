@@ -16,7 +16,6 @@ import {
   MapPin,
   Undo2,
   UserCheck,
-  UserPlus,
 } from "lucide-react";
 import {
   formatCurrency,
@@ -27,10 +26,12 @@ import {
 } from "@/lib/vehicleAnalytics";
 import { isFixtureLead, SOURCE_LABELS, type OpportunityAssessment } from "@/lib/opportunity";
 import type { FeedAction } from "@/lib/feedActions";
-import { assignToggle, type Viewer } from "@/lib/leadAssignee";
+import type { Viewer } from "@/lib/leadAssignee";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
 import { RECOMMENDATION_COLORS, scoreColor, tone } from "@/lib/ui/colors";
+import { AssignButton } from "../AssignButton";
 import { ScoreBreakdown } from "../ScoreBreakdown";
+import type { Teammates } from "../useTeammates";
 import { spring } from "@/lib/motion";
 
 export { RECOMMENDATION_COLORS } from "@/lib/ui/colors";
@@ -64,14 +65,17 @@ export default function OpportunityCard({
   busy,
   passedView = false,
   viewer,
+  teammates,
 }: {
   lead: LeadRecord;
   assessment: OpportunityAssessment;
-  onAction: (leadId: string, action: FeedAction) => void;
+  /** `teammateId` is who an "assign" is for, when it isn't the viewer. */
+  onAction: (leadId: string, action: FeedAction, teammateId?: string) => void;
   onOpenDossier: (lead: LeadRecord) => void;
   busy: boolean;
   passedView?: boolean;
   viewer: Viewer;
+  teammates?: Teammates;
 }) {
   const [showBreakdown, setShowBreakdown] = useState(false);
   const breakdownId = `score-breakdown-${lead.id}`;
@@ -79,7 +83,6 @@ export default function OpportunityCard({
   const isSample = isFixtureLead(lead);
   const isWatched = Boolean(lead.watchedAt);
   const isAssigned = Boolean(lead.assignedTo);
-  const assign = assignToggle(lead.assignedTo, viewer);
   const locationText = [lead.city, lead.state].filter(Boolean).join(", ");
   const recColor = RECOMMENDATION_COLORS[assessment.recommendation];
   const { maxOffer, buyBoxMatch } = assessment;
@@ -359,8 +362,8 @@ export default function OpportunityCard({
             {assessment.completeness.missing.length > 0 && ` · missing ${assessment.completeness.missing.join(", ")}`}
           </span>
           {isAssigned && (
-            <span style={{ ...chipStyle, color: "var(--blue)", background: "rgba(var(--blue-rgb), 0.12)" }}>
-              <UserCheck style={{ width: 12, height: 12 }} />
+            <span style={{ ...chipStyle, minWidth: 0, overflowWrap: "anywhere", color: "var(--blue)", background: "rgba(var(--blue-rgb), 0.12)" }}>
+              <UserCheck style={{ width: 12, height: 12, flexShrink: 0 }} />
               {lead.assignedTo === viewer?.email ? "You" : lead.assignedTo}
             </span>
           )}
@@ -392,18 +395,7 @@ export default function OpportunityCard({
                 </motion.span>
                 {isWatched ? "Watching" : "Watch"}
               </button>
-              {assign && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onAction(lead.id, assign.action)}
-                  className="btn btn-sm btn-secondary pressable"
-                  style={assign.action === "unassign" ? { color: "var(--blue)", background: "rgba(var(--blue-rgb), 0.12)", borderColor: "transparent" } : undefined}
-                >
-                  <UserPlus style={{ width: 14, height: 14 }} />
-                  {assign.label}
-                </button>
-              )}
+              <AssignButton assignedTo={lead.assignedTo} viewer={viewer} teammates={teammates} busy={busy} onAssign={(action, teammateId) => onAction(lead.id, action, teammateId)} />
               <button type="button" disabled={busy} onClick={() => onAction(lead.id, "pass")} className="btn btn-sm btn-secondary pressable hover-danger">
                 <Ban style={{ width: 14, height: 14 }} />
                 Pass

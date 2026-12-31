@@ -10,6 +10,7 @@ import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Eye, FilterX, Keyboard,
 import OpportunityCard from "@/components/dashboard/feed/OpportunityCard";
 import LeadModal from "@/components/dashboard/modal/LeadModal";
 import OutcomeReasonDialog from "@/components/dashboard/OutcomeReasonDialog";
+import { useTeammates } from "@/components/dashboard/useTeammates";
 import type { FeedAction } from "@/lib/feedActions";
 import { assignToggle } from "@/lib/leadAssignee";
 import type { OutcomeReasonCode } from "@/lib/followUp";
@@ -94,6 +95,7 @@ function FeedPageContent() {
   const { openHelp, shortcutsEnabled } = useCommandPalette();
   // Decides which assign action the cards offer; the API enforces the same rule.
   const viewer = useSession().data?.user;
+  const teammates = useTeammates(viewer);
   const [leads, setLeads] = useState<FeedLead[]>([]);
   const [total, setTotal] = useState(0);
   const [meta, setMeta] = useState<{ candidateSetCapped: boolean; assessedCount: number; matchingTotal: number; buyBoxPersisted: boolean } | null>(null);
@@ -119,6 +121,12 @@ function FeedPageContent() {
   const listRef = useRef<HTMLDivElement>(null);
   // After a keyboard pass: the passed card, and the neighbour to focus once it's gone.
   const refocusAfterPass = useRef<{ passedId: string; nextId: string | null } | null>(null);
+
+  /** An open dossier shows what goes wrong in it, so neither starts out with the other's message. */
+  const showDossier = (lead: FeedLead | null) => {
+    setActionError(null);
+    setDossierLead(lead);
+  };
 
   // A new palette link while already on the feed: apply it during render
   // (not in an effect) so the stale list never flashes.
@@ -148,7 +156,7 @@ function FeedPageContent() {
   if (pendingOpen && !loading) {
     const match = leads.find((lead) => lead.id === pendingOpen);
     setPendingOpen(null);
-    if (match) setDossierLead(match);
+    if (match) showDossier(match);
     else if (!loadError) setActionError("That vehicle is no longer in Opportunities — it may have been passed or moved to a closed stage.");
   }
 
@@ -221,15 +229,11 @@ function FeedPageContent() {
   }, []);
 
   const performAction = useCallback(
-    async (leadId: string, action: FeedAction, extra?: { reason: OutcomeReasonCode; note: string | null }) => {
+    async (leadId: string, action: FeedAction, extra?: { reason?: OutcomeReasonCode; note?: string; assigneeId?: string }) => {
       setBusyLeadId(leadId);
       setActionError(null);
       try {
-        const res = await axios.post<LeadRecord>("/api/leads/action", {
-          leadId,
-          action,
-          ...(extra ? { reason: extra.reason, note: extra.note ?? undefined } : {}),
-        });
+        const res = await axios.post<LeadRecord>("/api/leads/action", { leadId, action, ...extra });
         const updated = res.data;
         if (action === "pass") {
           setLastPassed(updated);
@@ -264,12 +268,12 @@ function FeedPageContent() {
 
   // Passing requires a standardized reason — intercept and ask first.
   const handleAction = useCallback(
-    (leadId: string, action: FeedAction) => {
+    (leadId: string, action: FeedAction, assigneeId?: string) => {
       if (action === "pass") {
         setPendingPass(leadId);
         return;
       }
-      void performAction(leadId, action);
+      void performAction(leadId, action, { assigneeId });
     },
     [performAction]
   );
@@ -303,7 +307,7 @@ function FeedPageContent() {
       focusCard(cards[next]);
     } else if (key === "o" && currentLead) {
       claim();
-      setDossierLead(currentLead);
+      showDossier(currentLead);
     } else if (key === "/") {
       claim();
       searchRef.current?.focus();
@@ -437,7 +441,7 @@ function FeedPageContent() {
             setPendingPass(null);
           }}
           onConfirm={(reason, note) => {
-            void performAction(pendingPass, "pass", { reason, note }).finally(() =>
+            void performAction(pendingPass, "pass", { reason, note: note ?? undefined }).finally(() =>
               setPendingPass(null)
             );
           }}
@@ -537,7 +541,7 @@ function FeedPageContent() {
 
       {/* Action error */}
       <AnimatePresence>
-        {actionError && (
+        {actionError && !dossierLead && (
           <motion.div
             role="alert"
             initial={{ opacity: 0, height: 0 }}
@@ -667,11 +671,12 @@ function FeedPageContent() {
                   <OpportunityCard
                     lead={lead}
                     assessment={lead.assessment}
-                    onAction={(leadId, action) => void handleAction(leadId, action)}
-                    onOpenDossier={() => setDossierLead(lead)}
+                    onAction={handleAction}
+                    onOpenDossier={() => showDossier(lead)}
                     busy={busyLeadId === lead.id}
                     passedView={view === "passed"}
                     viewer={viewer}
+                    teammates={teammates}
                   />
                 </motion.div>
               ))}
@@ -712,10 +717,12 @@ function FeedPageContent() {
           lead={dossierLead}
           assessment={dossierLead.assessment}
           buyBoxPersisted={meta?.buyBoxPersisted}
-          onAction={(leadId, action) => handleAction(leadId, action)}
+          onAction={handleAction}
           actionBusy={busyLeadId === dossierLead.id}
+          actionError={actionError}
           viewer={viewer}
-          onClose={() => setDossierLead(null)}
+          teammates={teammates}
+          onClose={() => showDossier(null)}
           onLeadUpdated={(updated) => {
             setLeads((prev) => prev.map((l) => (l.id === updated.id ? { ...l, ...updated } : l)));
             setDossierLead((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));

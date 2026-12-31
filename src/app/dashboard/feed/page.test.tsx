@@ -68,6 +68,8 @@ function lead(id: string, title: string, overrides: Record<string, unknown> = {}
   return { ...base, assessment: getOpportunityAssessment(base, DEFAULT_BUY_BOX) };
 }
 
+const CASEY = { id: "casey", email: "casey@spotr.test", role: "member", openCars: 2, you: false };
+
 const LEADS = [lead("lead-01", "First Car"), lead("lead-02", "Second Car"), lead("lead-03", "Third Car")];
 
 function mockFeed(leads = LEADS) {
@@ -89,6 +91,7 @@ function mockFeed(leads = LEADS) {
       });
     }
     if (url === "/api/leads/activity") return Promise.resolve({ data: { activities: [] } });
+    if (url === "/api/team") return Promise.resolve({ data: { people: [{ ...CASEY, id: "you", email: viewer.email, you: true }, CASEY] } });
     return Promise.resolve({ data: {} });
   });
 }
@@ -235,6 +238,48 @@ describe("Feed keyboard shortcuts", () => {
     const user = await renderFeed();
     await user.keyboard("j");
     expect(focusedCardTitle()).toBeUndefined();
+  });
+});
+
+describe("Giving a car to a teammate", () => {
+  it("sends who it's for, and shows them on the card", async () => {
+    mockFeed();
+    (axios.post as Mock).mockResolvedValue({ data: { ...LEADS[1], assignedTo: CASEY.email } });
+    const user = await renderFeed();
+    const card = within(document.querySelector<HTMLElement>('[data-lead-id="lead-02"]')!);
+    await user.click(await card.findByRole("button", { name: "Assign to someone else" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Assign to" })).getByRole("button", { name: /^casey@spotr\.test/ }));
+    expect(axios.post).toHaveBeenCalledWith("/api/leads/action", { leadId: "lead-02", action: "assign", assigneeId: "casey" });
+    expect(await card.findByText(CASEY.email)).toBeTruthy();
+    // It's theirs now, and this is a member.
+    expect(card.queryByRole("button", { name: /Assign|Take over/ })).toBeNull();
+  });
+
+  it("says what went wrong in the open dossier, not behind it", async () => {
+    mockFeed();
+    (axios.isAxiosError as unknown as Mock).mockReturnValue(true);
+    (axios.post as Mock).mockRejectedValue({ response: { status: 404, data: { error: "They're not on your team anymore." } } });
+    const user = await renderFeed();
+    await user.click(screen.getByRole("button", { name: /Open dossier for First Car/ }));
+    const dossier = within(await screen.findByRole("dialog", { name: /First Car dossier/ }));
+    await user.click(await dossier.findByRole("button", { name: "Assign to someone else" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Assign to" })).getByRole("button", { name: /^casey@spotr\.test/ }));
+    expect((await dossier.findByRole("alert")).textContent).toBe("They're not on your team anymore.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+    // The next one starts clean.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+    (axios.isAxiosError as unknown as Mock).mockReturnValue(false);
+  });
+
+  it("doesn't ask who's on the team in a demo", async () => {
+    viewer = { ...viewer, demo: true } as typeof viewer;
+    mockFeed();
+    await renderFeed();
+    expect(screen.queryByRole("button", { name: "Assign to someone else" })).toBeNull();
+    expect((axios.get as Mock).mock.calls.map(([url]) => url)).not.toContain("/api/team");
   });
 });
 
