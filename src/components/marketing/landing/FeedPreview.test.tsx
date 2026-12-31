@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { renderAfterEarlyInput } from "@/test/earlyInput";
 import { FeedPreview } from "./FeedPreview";
 
 const rows = () => within(screen.getByRole("list", { name: /best score first/i })).getAllByRole("button");
@@ -69,4 +70,17 @@ describe("FeedPreview", () => {
   it("reads each score out as a score", () => {
     expect(row(/2013 Ferrari/).textContent).toContain("Score 86");
   });
+});
+
+it("FeedPreview keeps up with sliders moved before the page was ready", () => {
+  renderAfterEarlyInput(<FeedPreview />, (page) => {
+    const [gross, miles] = page.querySelectorAll("input");
+    gross.value = "2000";
+    miles.value = "60000";
+  });
+  expect(screen.getByLabelText("Target gross").getAttribute("aria-valuetext")).toBe("$2,000");
+  expect(screen.getByLabelText("Max mileage").getAttribute("aria-valuetext")).toBe("60,000 mi");
+  expect(row(/McLaren 720S/).textContent).toContain("BUY");
+  expect(screen.getByRole("button", { name: "Reset" })).toBeTruthy();
+  cleanup();
 });

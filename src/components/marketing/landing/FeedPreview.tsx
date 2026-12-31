@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronsUpDown, RotateCcw } from "lucide-react";
 import { CarPhoto } from "@/components/marketing/CarPhoto";
 import { ScoreRing } from "@/components/ui/ScoreRing";
+import { useEarlyInput } from "@/components/ui/useEarlyInput";
 import { useFlip } from "@/components/ui/useFlip";
 import type { BuyBoxPriority } from "@/lib/buyBox";
 import type { Recommendation } from "@/lib/opportunity";
@@ -186,8 +187,9 @@ function Slider({
   onChange: (value: number) => void;
 }) {
   const id = useId();
+  const ref = useEarlyInput<HTMLDivElement>((field) => onChange(Number(field.value)));
   return (
-    <div className="preview-slider">
+    <div ref={ref} className="preview-slider">
       <label htmlFor={id}>{label}</label>
       <output htmlFor={id} className="tabular">{display}</output>
       <input
