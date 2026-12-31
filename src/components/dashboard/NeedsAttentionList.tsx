@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CheckCircle2, Clock, ListChecks } from "lucide-react";
+import { CalendarClock, CheckCircle2, Clock, ListChecks, UserCheck } from "lucide-react";
 import {
   formatCurrency,
   formatDistance,
@@ -49,6 +49,7 @@ function dueLabel(iso: string | null | undefined, now: Date) {
 export default function NeedsAttentionList({
   entries,
   now,
+  you,
   recommendationOf,
   onOpen,
   onCompleteNextAction,
@@ -56,6 +57,8 @@ export default function NeedsAttentionList({
 }: {
   entries: AttentionEntry[];
   now?: Date;
+  /** The viewer's email, so their own cars read as theirs. */
+  you?: string | null;
   recommendationOf: (lead: LeadRecord) => Recommendation | undefined;
   onOpen: (lead: LeadRecord) => void;
   onCompleteNextAction: (lead: LeadRecord) => void;
@@ -174,6 +177,28 @@ export default function NeedsAttentionList({
                   >
                     {lead.stage}
                   </span>
+                  {lead.assignedTo && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        minWidth: 0,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: "var(--blue)",
+                        borderRadius: 999,
+                        padding: "2px 8px",
+                        background: "rgba(var(--blue-rgb), 0.12)",
+                      }}
+                    >
+                      <UserCheck style={{ width: 11, height: 11, flexShrink: 0 }} aria-hidden="true" />
+                      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                        <span className="sr-only">Assigned to </span>
+                        {lead.assignedTo === you ? "You" : lead.assignedTo}
+                      </span>
+                    </span>
+                  )}
                 </div>
                 <p style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {hasActiveFollowUp ? (
@@ -187,7 +212,7 @@ export default function NeedsAttentionList({
                   ) : (
                     <>
                       No next action · {formatDistance(lead.distanceMiles)}
-                      {lead.assignedTo ? " · assigned" : lead.watchedAt ? " · watching" : " · nobody on it"}
+                      {lead.assignedTo ? "" : lead.watchedAt ? " · watching" : " · nobody on it"}
                     </>
                   )}
                 </p>

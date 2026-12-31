@@ -17,6 +17,7 @@ import PipelineControls, {
   type PipelineFilterState,
 } from "@/components/dashboard/PipelineControls";
 import OutcomeReasonDialog from "@/components/dashboard/OutcomeReasonDialog";
+import { useTeammates } from "@/components/dashboard/useTeammates";
 import LeadModal from "@/components/dashboard/modal/LeadModal";
 import { Database, LayoutGrid, ListChecks, MapPin, RefreshCw } from "lucide-react";
 import {
@@ -88,6 +89,7 @@ const bannerMotion = {
 
 export default function DashboardPage() {
   const viewer = useSession().data?.user;
+  const teammates = useTeammates(viewer);
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [buyBox, setBuyBox] = useState<BuyBoxConfig>(DEFAULT_BUY_BOX);
@@ -117,6 +119,12 @@ export default function DashboardPage() {
     const timer = setInterval(() => setNow(new Date()), FOLLOW_UP_TICK_MS);
     return () => clearInterval(timer);
   }, []);
+
+  /** An open dossier shows what goes wrong in it, so neither starts out with the other's message. */
+  const showDossier = (lead: LeadRecord | null) => {
+    setActionError(null);
+    setSelectedLead(lead);
+  };
 
   const fetchLocalLeads = useCallback(async () => {
     try {
@@ -280,15 +288,11 @@ export default function DashboardPage() {
   // Watch / Assign / Pass / unpass from the dossier — same validated flow the
   // feed uses. Pass is intercepted for a reason; nothing bypasses it.
   const performAction = useCallback(
-    async (leadId: string, action: FeedAction, extra?: { reason: OutcomeReasonCode; note: string | null }) => {
+    async (leadId: string, action: FeedAction, extra?: { reason?: OutcomeReasonCode; note?: string; assigneeId?: string }) => {
       setBusyLeadId(leadId);
       setActionError(null);
       try {
-        const res = await axios.post<LeadRecord>("/api/leads/action", {
-          leadId,
-          action,
-          ...(extra ? { reason: extra.reason, note: extra.note ?? undefined } : {}),
-        });
+        const res = await axios.post<LeadRecord>("/api/leads/action", { leadId, action, ...extra });
         applyLeadUpdate(res.data);
       } catch (error) {
         console.error("Pipeline action failed", error);
@@ -307,12 +311,12 @@ export default function DashboardPage() {
   );
 
   const handleAction = useCallback(
-    (leadId: string, action: FeedAction) => {
+    (leadId: string, action: FeedAction, assigneeId?: string) => {
       if (action === "pass") {
         setPendingPass(leadId);
         return;
       }
-      void performAction(leadId, action);
+      void performAction(leadId, action, { assigneeId });
     },
     [performAction]
   );
@@ -378,7 +382,7 @@ export default function DashboardPage() {
           onCancel={() => setPendingPass(null)}
           onConfirm={(reason, note) => {
             const id = pendingPass;
-            void performAction(id, "pass", { reason, note }).finally(() => setPendingPass(null));
+            void performAction(id, "pass", { reason, note: note ?? undefined }).finally(() => setPendingPass(null));
           }}
         />
       )}
@@ -549,7 +553,7 @@ export default function DashboardPage() {
       </div>
 
       <AnimatePresence initial={false}>
-        {actionError && (
+        {actionError && !selectedLead && (
           <motion.div key="error" role="alert" {...bannerMotion} style={{ ...bannerStyle, background: "rgba(var(--red-rgb), 0.1)", boxShadow: "inset 0 0 0 1px rgba(var(--red-rgb), 0.28)", color: "var(--red)" }}>
             {actionError}
           </motion.div>
@@ -565,8 +569,9 @@ export default function DashboardPage() {
         <NeedsAttentionList
           entries={attentionEntries}
           now={now}
+          you={viewer?.email}
           recommendationOf={recommendationOf}
-          onOpen={(lead) => setSelectedLead(lead)}
+          onOpen={showDossier}
           onCompleteNextAction={completeNextAction}
           busyLeadId={busyLeadId}
         />
@@ -576,7 +581,7 @@ export default function DashboardPage() {
           now={now}
           you={viewer?.email}
           recommendationOf={recommendationOf}
-          onLeadClick={(lead) => setSelectedLead(lead)}
+          onLeadClick={showDossier}
           onLeadUpdate={(updatedLeads) => {
             const updatedById = new Map(updatedLeads.map((lead) => [lead.id, lead]));
             setLeads((currentLeads) => currentLeads.map((lead) => updatedById.get(lead.id) || lead));
@@ -587,11 +592,13 @@ export default function DashboardPage() {
       {selectedLead && (
         <LeadModal
           lead={selectedLead}
-          onClose={() => setSelectedLead(null)}
-          onAction={(leadId, action) => handleAction(leadId, action)}
+          onClose={() => showDossier(null)}
+          onAction={handleAction}
           actionBusy={busyLeadId === selectedLead.id}
+          actionError={actionError}
           onLeadUpdated={applyLeadUpdate}
           viewer={viewer}
+          teammates={teammates}
         />
       )}
     </div>

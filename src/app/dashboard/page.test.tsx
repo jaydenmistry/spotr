@@ -77,6 +77,11 @@ function mockGets(leads: unknown[]) {
       return Promise.resolve({ data: { config: DEFAULT_BUY_BOX, persisted: true } });
     }
     if (url === "/api/leads/activity") return Promise.resolve({ data: { activities: [] } });
+    if (url === "/api/team") {
+      return Promise.resolve({
+        data: { people: [{ id: "you", email: "buyer@spotr.test", openCars: 0, you: true }, { id: "casey", email: "casey@spotr.test", openCars: 1, you: false }] },
+      });
+    }
     return Promise.resolve({ data: {} });
   });
 }
@@ -250,6 +255,38 @@ describe("Pipeline safe actions", () => {
     expect(confirm.disabled).toBe(true);
     // axios.post must not have fired (no bypass).
     expect(axios.post).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pipeline and who has each car", () => {
+  it("names them under Needs attention, whether or not something is scheduled", async () => {
+    mockGets([
+      baseLead({ id: "overdue", listingTitle: "Overdue Car", nextAction: "Call seller", nextActionAt: pastDue, assignedTo: "casey@spotr.test" }),
+      baseLead({ id: "yours", listingTitle: "Your Car", assignedTo: "buyer@spotr.test" }),
+      baseLead({ id: "nobody", listingTitle: "Free Car" }),
+    ]);
+    render(<DashboardPage />);
+    const row = async (title: string) => (await screen.findByText(title)).closest(".attention-row")!.textContent;
+    expect(await row("Overdue Car")).toContain("Assigned to casey@spotr.test");
+    expect(await row("Your Car")).toContain("Assigned to You");
+    expect(await row("Free Car")).not.toContain("Assigned to");
+    expect(await row("Free Car")).toContain("nobody on it");
+  });
+
+  it("gives a car to a teammate from the dossier, and says who has it now", async () => {
+    const user = userEvent.setup();
+    mockGets([baseLead({ assignedTo: "buyer@spotr.test" })]);
+    (axios.post as Mock).mockResolvedValue({ data: baseLead({ assignedTo: "casey@spotr.test" }) });
+    render(<DashboardPage />);
+    await openDossier(user);
+    const dossier = within(screen.getByRole("dialog"));
+    expect(await dossier.findByText("Assigned to you")).toBeTruthy();
+    await user.click(await dossier.findByRole("button", { name: "Assign to someone else" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Assign to" })).getByRole("button", { name: /^casey@spotr\.test/ }));
+    expect(axios.post).toHaveBeenCalledWith("/api/leads/action", { leadId: "lead-1", action: "assign", assigneeId: "casey" });
+    // Once for everyone, once for screen readers.
+    await waitFor(() => expect(dossier.getAllByText("Assigned to casey@spotr.test")).toHaveLength(2));
+    expect(dossier.queryByRole("button", { name: "Unassign" })).toBeNull();
   });
 });
 
