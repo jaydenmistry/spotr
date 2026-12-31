@@ -5,6 +5,7 @@ import Link from "next/link";
 import axios from "axios";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
+import { useEarlyInput } from "@/components/ui/useEarlyInput";
 import {
   ACCESS_LIMITS,
   ACCESS_ROLES,
@@ -21,6 +22,8 @@ export function RequestAccessForm() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  // Every field's id is its name in the form.
+  const formRef = useEarlyInput<HTMLFormElement>(({ id, value }) => setForm((prev) => ({ ...prev, [id]: value })));
 
   const update = (field: keyof typeof EMPTY) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setForm((prev) => ({ ...prev, [field]: event.target.value }));
@@ -77,7 +80,7 @@ export function RequestAccessForm() {
             </Link>
           </motion.div>
         ) : (
-          <motion.form key="form" onSubmit={submit} noValidate exit={{ opacity: 0, scale: 0.98 }} transition={spring.snappy} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <motion.form ref={formRef} key="form" method="dialog" onSubmit={submit} noValidate exit={{ opacity: 0, scale: 0.98 }} transition={spring.snappy} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <h2 className="t-title3" style={{ color: "var(--label)" }}>Your details</h2>
 
             <Field id="name" label="Full name" error={errors.name}>
