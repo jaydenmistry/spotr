@@ -23,7 +23,7 @@ const SECTIONS: Array<{ title: string; rows: Array<{ keys: string[][]; label: st
       { keys: [["J"], ["K"]], label: "Next / previous vehicle", sep: "/" },
       { keys: [["↵"], ["O"]], label: "Open dossier" },
       { keys: [["W"]], label: "Watch / unwatch" },
-      { keys: [["A"]], label: "Assign / unassign" },
+      { keys: [["A"]], label: "Assign to me / unassign" },
       { keys: [["P"]], label: "Pass — asks for a reason" },
       { keys: [["Z"]], label: "Undo last pass" },
       { keys: [["/"]], label: "Search the feed" },

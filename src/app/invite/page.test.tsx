@@ -40,7 +40,7 @@ describe("InvitePage", () => {
   it("shows who invited them, sets a password and signs them in", async () => {
     render(<InvitePage />);
     expect(await screen.findByText("ada@north.example")).toBeTruthy();
-    expect(screen.getByText("You'll join as a member. Members can claim and work any car, pull listings, and change the buy box.")).toBeTruthy();
+    expect(screen.getByText("You'll join as a member. Members can claim and work any car, hand cars to a teammate, pull listings, and change the buy box.")).toBeTruthy();
     const email = screen.getByLabelText("Email") as HTMLInputElement;
     expect([email.value, email.readOnly]).toEqual(["dee@north.example", true]);
 

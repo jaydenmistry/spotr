@@ -35,7 +35,7 @@ describe("TeamPage", () => {
     render(<TeamPage />);
     await user.type(await screen.findByLabelText("Work email"), "Dee@North.example");
     await user.click(screen.getByRole("radio", { name: "Admin" }));
-    expect(screen.getByText(/Admins can also take over/)).toBeTruthy();
+    expect(screen.getByText(/Admins can also reassign/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Create invite link" }));
 
     expect(post).toHaveBeenCalledWith("/api/team/invites", { email: "Dee@North.example", role: "admin" });
