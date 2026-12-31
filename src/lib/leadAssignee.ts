@@ -19,13 +19,13 @@ export function withAssignedTo<T extends { assignee: { email: string } | null; a
 }
 
 /** The signed-in user, as the session hands it to the client. */
-export type Viewer = { email?: string | null; role?: string | null } | null | undefined;
+export type Viewer = { email?: string | null; role?: string | null; demo?: boolean } | null | undefined;
 
 /**
  * What the Assign button and the `a` shortcut do for this viewer, matching
  * the rule in POST /api/leads/action: anyone can claim an unassigned lead or
  * release their own; only an admin can take over someone else's. Null means
- * no assign action is available.
+ * they can't change who has it, which includes giving it to a teammate.
  */
 export function assignToggle(assignedTo: string | null | undefined, viewer: Viewer) {
   if (!assignedTo) return { action: "assign", label: "Assign to me" } as const;
