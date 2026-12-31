@@ -88,6 +88,15 @@ test("app: dossier", async ({ page }) => {
   await expect(page).toHaveScreenshot("dossier.png", { mask: timeSensitive(page) });
 });
 
+test("app: assign menu", async ({ page }) => {
+  await page.goto("/dashboard/feed");
+  await settle(page);
+  await page.getByRole("button", { name: "Assign to someone else" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Assign to" }).getByRole("button").first()).toBeFocused();
+  await settle(page);
+  await expect(page).toHaveScreenshot("assign-menu.png", { mask: timeSensitive(page) });
+});
+
 test("app: command palette", async ({ page }) => {
   await page.goto("/dashboard/feed");
   await settle(page);

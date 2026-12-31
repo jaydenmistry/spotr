@@ -175,6 +175,65 @@ test("password reset: an admin makes a link, and using it swaps the password and
   await fresh.close();
 });
 
+test("assigning: an admin gives someone a car, who finds it, hands it on, and can't take it back", async ({ page, browser }) => {
+  const [email, password] = ["lee@ortizmotors.example", "copper-meadow-lantern-7"];
+  const { token } = await (await page.request.post("/api/team/invites", { data: { email, role: "member" } })).json();
+  // A network of its own, so signing in doesn't use up the limit the other tests share.
+  const context = await browser.newContext({ storageState: undefined, extraHTTPHeaders: { "x-forwarded-for": "198.51.100.4" } });
+  expect((await context.request.post("/api/invites/accept", { data: { token, password } })).status()).toBe(201);
+
+  const card = page.getByRole("article").filter({ hasText: "2018 McLaren 720S" });
+  await page.goto("/dashboard/feed");
+  await card.getByRole("button", { name: "Assign to someone else" }).click();
+  await page.getByRole("dialog", { name: "Assign to" }).getByRole("button", { name: email }).click();
+  await expect(card.getByText(email, { exact: true })).toBeVisible();
+
+  const lee = await context.newPage();
+  await lee.goto("/login");
+  await lee.getByLabel("Email").fill(email);
+  await lee.getByLabel("Password").fill(password);
+  await lee.getByRole("button", { name: /sign in/i }).click();
+  await expect(lee).toHaveURL(/\/dashboard/);
+  await lee.goto("/dashboard");
+  const row = lee.locator(".attention-row").filter({ hasText: "2018 McLaren 720S" });
+  await expect(row.getByText("Assigned to You")).toBeVisible();
+  await row.getByRole("button", { name: "Open dossier" }).click();
+
+  // From the keyboard. Tab goes around the names, and Escape leaves the dossier open.
+  const dossier = lee.getByRole("dialog", { name: /dossier$/ });
+  const arrow = dossier.getByRole("button", { name: "Assign to someone else" });
+  const names = lee.getByRole("dialog", { name: "Assign to" }).getByRole("listitem").getByRole("button");
+  await arrow.press("Enter");
+  await expect(names).toHaveText([/casey@spotr\.test/, /e2e@spotr\.test/, /morgan@spotr\.test/]);
+  for (const index of [0, 1, 2, 0]) {
+    await expect(names.nth(index)).toBeFocused();
+    await lee.keyboard.press("Tab");
+  }
+  await lee.keyboard.press("Escape");
+  await expect(names).toHaveCount(0);
+  await expect(arrow).toBeFocused();
+  await lee.keyboard.press("Enter");
+  await expect(names.first()).toBeFocused();
+  await lee.keyboard.press("Enter");
+  await expect(dossier.getByRole("status").filter({ hasText: "Assigned to casey@spotr.test" })).toHaveCount(1);
+  await expect(dossier.getByRole("button", { name: /assign/i })).toHaveCount(0);
+  await expect(dossier.getByRole("button", { name: "Watch" })).toBeFocused();
+  await dossier.getByRole("tab", { name: "Activity" }).click();
+  await expect(dossier.getByText("Reassigned from you to casey@spotr.test")).toBeVisible();
+  await expect(dossier.getByText("Assigned to you", { exact: true })).toBeVisible();
+
+  // Put everything back for the screenshots.
+  await page.reload();
+  await expect(card.getByText("casey@spotr.test", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Take over" }).click();
+  await card.getByRole("button", { name: "Unassign" }).click();
+  await expect(card.getByRole("button", { name: "Assign to me" })).toBeVisible();
+  const { people } = await (await page.request.get("/api/team")).json();
+  const { id } = people.find((person: { email: string }) => person.email === email);
+  expect((await page.request.delete(`/api/team?id=${id}`)).ok()).toBe(true);
+  await context.close();
+});
+
 test("every dashboard page has its own tab title", async ({ page }) => {
   for (const [path, title] of [["", "Pipeline"], ["/feed", "Opportunity Feed"], ["/inventory", "Inventory"], ["/buybox", "Buy Box"], ["/team", "Team"], ["/requests", "Access requests"]]) {
     await page.goto(`/dashboard${path}`);
