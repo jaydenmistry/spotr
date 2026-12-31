@@ -27,7 +27,7 @@ Spotr is a B2B, multi-tenant dealer vehicle-acquisition intelligence platform. I
 - `npm run dev` (runs `npm run db:setup` first — migrations + admin seed — then `next dev`) / `npm run build` / `npm run start`
 - Lint: `npm run lint` · Typecheck: `npx tsc --noEmit` · Seed admin: `npm run seed`
 - Tests: `npm test` / `npm run test:inventory` / `./scripts/run-inventory-tests.sh` (Vitest, `src/**/*.test.ts` & `src/**/*.test.tsx` — pure `src/lib` logic, route handlers, and UI component tests).
-- E2E + visual regression: `npm run build && npm run test:e2e:docker` (Playwright in the official `v1.64.1-noble` image, same as CI; add `-- --update-snapshots` after intentional UI changes). `landing.spec.ts` also runs in WebKit and Firefox. `scripts/e2e-server.sh` starts a production build on :3200 against a throwaway `prisma/e2e.db` seeded by `scripts/seed-e2e.mjs` (`E2E-` VINs — guarded to refuse any non-e2e database). CI: `.github/workflows/ci.yml`.
+- E2E + visual regression: `npm run build && npm run test:e2e:docker` (Playwright in the official `v1.64.1-noble` image, same as CI; add `-- --update-snapshots` after intentional UI changes). `landing.spec.ts` and `early-input.spec.ts` also run in WebKit and Firefox. `scripts/e2e-server.sh` starts a production build on :3200 against a throwaway `prisma/e2e.db` seeded by `scripts/seed-e2e.mjs` (`E2E-` VINs — guarded to refuse any non-e2e database). CI: `.github/workflows/ci.yml`.
 - `npm run seed:fixtures` — opt-in, dev-only synthetic feed fixtures (`SPOTR-FEED-` VINs); never run in production/entrypoint.
 
 ## Product & data rules (non-negotiable)
@@ -54,6 +54,7 @@ Spotr is a B2B, multi-tenant dealer vehicle-acquisition intelligence platform. I
 ## Gotchas
 
 - `GET /api/leads` filters out legacy demo rows (fixture VINs, unsplash photos); the production DB may still contain them.
+- React never hears about a field that was changed before it loaded, or that Firefox put back after a reload. Any field the server draws with a `value` needs `useEarlyInput()` (`src/components/ui/useEarlyInput.ts`), and its form needs `method="dialog"`, which does nothing outside a dialog, so an early Enter can't reload the page and lose what was typed. Today that's the main page's sliders, login and request access; the dashboard and the pages behind one-time links only draw their fields once they've loaded.
 - Never answer 502 or 504 from an API route: Cloudflare replaces those with its own page, so the visitor never sees the error text. Use 503 when a provider fails (`src/app/api/status.test.ts` checks).
 - `Lead.stage` is free-text in the schema; the six kanban stages live in `src/lib/stages.ts` (`STAGES`/`TERMINAL_STAGES`/`isStage`) and `PATCH /api/leads` rejects anything else — but old rows may still hold arbitrary values.
 - The in-memory rate limiter (`src/lib/rateLimit.ts`) is per-instance by design; swap for Redis only if the app ever runs multiple replicas. `clientIp()` believes `CF-Connecting-IP` only when the request reached us from one of Cloudflare's published ranges, since anyone else could forge it, and counts an IPv6 /64 as one visitor.
