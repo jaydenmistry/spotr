@@ -41,6 +41,17 @@ afterEach(cleanup);
 
 const recommendation = () => screen.getByText("Spotr heuristic recommendation").nextElementSibling!.textContent;
 
+describe("who has the car", () => {
+  // The inventory's dossier has no buttons, and still says so.
+  it.each([
+    ["casey@spotr.test", "Assigned to casey@spotr.test"],
+    ["buyer@spotr.test", "Assigned to you"],
+  ])("says so, whoever it is (%s)", async (assignedTo, text) => {
+    render(<LeadModal lead={{ ...lead, assignedTo }} assessment={saved()} viewer={{ email: "buyer@spotr.test", role: "member" }} onClose={() => {}} />);
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+});
+
 describe("looking up similar cars in the dossier", () => {
   it("re-scores the car, and says the feed still goes by the asking price", async () => {
     const onLeadUpdated = vi.fn();

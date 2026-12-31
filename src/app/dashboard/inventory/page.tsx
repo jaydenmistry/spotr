@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import axios from "axios";
 import LeadCard from "@/components/dashboard/LeadCard";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -39,6 +40,7 @@ function InventoryContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const viewer = useSession().data?.user;
 
   const pageParam = searchParams.get("page");
   const limitParam = searchParams.get("limit");
@@ -457,6 +459,7 @@ function InventoryContent() {
       {selectedLead && (
         <LeadModal
           lead={selectedLead}
+          viewer={viewer}
           onClose={() => setSelectedLead(null)}
           onLeadUpdated={(updated) => {
             setLeads((current) => current.map((l) => (l.id === updated.id ? { ...l, ...updated } : l)));

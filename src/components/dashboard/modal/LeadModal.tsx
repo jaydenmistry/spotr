@@ -12,7 +12,7 @@ import {
   Gauge,
   Hash,
   MapPin,
-  UserPlus,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
@@ -36,15 +36,18 @@ import {
 } from "@/lib/opportunity";
 import { DEFAULT_BUY_BOX, type BuyBoxConfig } from "@/lib/buyBox";
 import type { FeedAction } from "@/lib/feedActions";
-import { assignToggle, type Viewer } from "@/lib/leadAssignee";
+import type { Viewer } from "@/lib/leadAssignee";
 import { safePhotoUrl, isSafeHttpUrl } from "@/lib/url";
-import { outcomeReasonLabel, parseActivityDetail, type ActivityRecord } from "@/lib/followUp";
+import { outcomeReasonLabel, parseActivityDetail, summaryFor, type ActivityRecord } from "@/lib/followUp";
 import type { MarketEstimate } from "@/lib/valuation";
+import { AssignButton } from "../AssignButton";
 import { ScoreBreakdown } from "../ScoreBreakdown";
+import type { Teammates } from "../useTeammates";
 import { SimilarCars } from "./SimilarCars";
 import ActivityTimeline from "./ActivityTimeline";
 import FollowUpPanel from "./FollowUpPanel";
 import RecordOfferForm from "./RecordOfferForm";
+import { FormError } from "@/components/ui/FormError";
 import { Sheet } from "@/components/ui/Sheet";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
@@ -199,8 +202,10 @@ export default function LeadModal({
   buyBoxPersisted,
   onAction,
   actionBusy = false,
+  actionError,
   onLeadUpdated,
   viewer,
+  teammates,
 }: {
   lead: LeadRecord;
   onClose: () => void;
@@ -208,13 +213,16 @@ export default function LeadModal({
   assessment?: OpportunityAssessment;
   /** Whether a saved buy box backs the provided assessment (feed knows this). */
   buyBoxPersisted?: boolean;
-  /** When provided, the dossier can act directly (watch/assign/pass). */
-  onAction?: (leadId: string, action: FeedAction) => void;
+  /** When provided, the dossier can act directly (watch/assign/pass). `teammateId` is who an "assign" is for, when it isn't the viewer. */
+  onAction?: (leadId: string, action: FeedAction, teammateId?: string) => void;
   actionBusy?: boolean;
+  /** Why the last action didn't work. The page's own message is behind this sheet. */
+  actionError?: string | null;
   /** Notifies the parent when follow-up edits change the lead. */
   onLeadUpdated?: (lead: LeadRecord) => void;
   /** Signed-in user; decides which assign action the dossier offers. */
   viewer?: Viewer;
+  teammates?: Teammates;
 }) {
   const [activeTab, setActiveTab] = useState<DossierTab>("decision");
   // Local overlay so follow-up edits render immediately; re-synced whenever
@@ -326,7 +334,6 @@ export default function LeadModal({
   const fixture = isFixtureLead(lead);
   const recColor = assessment ? RECOMMENDATION_COLORS[assessment.recommendation] : "var(--label-secondary)";
   const isWatched = Boolean(lead.watchedAt);
-  const assign = assignToggle(lead.assignedTo, viewer);
 
   const title = getVehicleTitle(lead);
   const photoUrl = safePhotoUrl(lead.photo_url);
@@ -483,18 +490,7 @@ export default function LeadModal({
                             <Eye style={{ width: 14, height: 14 }} />
                             {isWatched ? "Watching" : "Watch"}
                           </button>
-                          {assign && (
-                            <button
-                              type="button"
-                              disabled={actionBusy}
-                              onClick={() => onAction(lead.id, assign.action)}
-                              className="btn btn-sm btn-secondary pressable"
-                              style={assign.action === "unassign" ? { color: "var(--blue)", background: "rgba(var(--blue-rgb), 0.12)", borderColor: "transparent" } : undefined}
-                            >
-                              <UserPlus style={{ width: 14, height: 14 }} />
-                              {assign.label}
-                            </button>
-                          )}
+                          <AssignButton assignedTo={lead.assignedTo} viewer={viewer} teammates={teammates} busy={actionBusy} onAssign={(action, teammateId) => onAction(lead.id, action, teammateId)} />
                           <button
                             type="button"
                             disabled={actionBusy}
@@ -506,6 +502,15 @@ export default function LeadModal({
                           </button>
                         </div>
                       )}
+                      {lead.assignedTo && (
+                        <p className="t-footnote" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12, color: "var(--label-secondary)" }}>
+                          <UserCheck style={{ width: 14, height: 14, flexShrink: 0, color: "var(--blue)" }} aria-hidden="true" />
+                          <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{summaryFor(viewer?.email, `Assigned to ${lead.assignedTo}`)}</span>
+                        </p>
+                      )}
+                      <div style={{ marginTop: actionError ? 12 : 0 }}>
+                        <FormError message={actionError} />
+                      </div>
                     </>
                   )}
                 </SectionCard>
