@@ -222,11 +222,16 @@ function FeedPageContent() {
     refetch();
   }, [refetch]);
 
-  const switchView = useCallback((nextView: FeedView) => {
-    setView(nextView);
-    setPage(1);
-    setLoading(true);
-  }, []);
+  const switchView = useCallback(
+    (nextView: FeedView) => {
+      // Nothing would load, so "Loading" would never go away.
+      if (nextView === view) return;
+      setView(nextView);
+      setPage(1);
+      setLoading(true);
+    },
+    [view]
+  );
 
   const performAction = useCallback(
     async (leadId: string, action: FeedAction, extra?: { reason?: OutcomeReasonCode; note?: string; assigneeId?: string }) => {

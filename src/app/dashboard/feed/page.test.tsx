@@ -277,6 +277,26 @@ describe("Giving a car to a teammate", () => {
   });
 });
 
+describe("the tabs", () => {
+  const MINE = LEADS.map(({ id, listingTitle }) => lead(id, listingTitle, { assignedTo: "buyer@spotr.test", watchedAt: "2026-10-02T12:00:00.000Z" }));
+  const askedFor = () => (axios.get as Mock).mock.calls.filter(([url]) => url === "/api/leads/feed").map(([, { params }]) => params.view);
+  const openTab = async (name: string, leads = MINE) => {
+    mockFeed(leads);
+    const user = await renderFeed();
+    await user.click(screen.getByRole("tab", { name }));
+    await screen.findByRole("button", { name: /Open dossier for First Car/ });
+    return user;
+  };
+
+  it("clicking the one you're on changes nothing", async () => {
+    const user = await openTab("Watching");
+    await user.click(screen.getByRole("tab", { name: "Watching" }));
+    expect(screen.queryByText("Loading opportunities…")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Open dossier for/ })).toHaveLength(3);
+    expect(askedFor()).toEqual(["active", "watching"]);
+  });
+});
+
 describe("Feed deep links", () => {
   it("applies ?q= and opens the linked dossier", async () => {
     searchParams = new URLSearchParams({ q: "WP0AB2A99MS220002", open: "lead-02" });
