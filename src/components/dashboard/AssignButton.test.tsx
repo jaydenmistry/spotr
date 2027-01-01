@@ -55,6 +55,8 @@ describe("AssignButton", () => {
     const { rerender } = render(row(null, { people: [alex] }));
     await userEvent.click(arrow());
     expect(names().map((name) => name.textContent)).toEqual(["AAlexMade up · 1 open car"]);
+    // Nobody's there to hand it back.
+    expect(screen.getByText(/In this demo, that means it stays with them\.$/)).toBeTruthy();
     await userEvent.click(names()[0]);
     rerender(row(alex.email, { people: [alex] }));
     expect(screen.getByRole("status").textContent).toBe("Assigned to Alex");
@@ -85,7 +87,7 @@ describe("AssignButton", () => {
   it("tells a member they can't take it back, and moves the keyboard once the buttons are gone", async () => {
     const { rerender } = render(row(null));
     await userEvent.click(arrow());
-    const note = screen.getByText("Once you pick someone, only they or an admin can change it.");
+    const note = screen.getByText("Once you pick someone, only they or an admin can reassign it.");
     expect(picker()!.getAttribute("aria-describedby")).toBe(note.id);
     // Before the names, so it can't scroll out of sight on a big team.
     expect(note.compareDocumentPosition(names()[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);

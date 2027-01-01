@@ -275,14 +275,6 @@ describe("Giving a car to a teammate", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     (axios.isAxiosError as unknown as Mock).mockReturnValue(false);
   });
-
-  it("doesn't ask who's on the team in a demo", async () => {
-    viewer = { ...viewer, demo: true } as typeof viewer;
-    mockFeed();
-    await renderFeed();
-    expect(screen.queryByRole("button", { name: "Assign to someone else" })).toBeNull();
-    expect((axios.get as Mock).mock.calls.map(([url]) => url)).not.toContain("/api/team");
-  });
 });
 
 describe("Feed deep links", () => {

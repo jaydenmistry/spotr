@@ -20,15 +20,18 @@ import * as comparables from "@/app/api/leads/comparables/route";
 import * as feed from "@/app/api/leads/feed/route";
 import * as pull from "@/app/api/leads/fetch/route";
 import * as leads from "@/app/api/leads/route";
+import * as team from "@/app/api/team/route";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
 import { createDemo, deleteExpiredDemos, DEMO_LIFETIME_MS } from "./demo";
 import { DEMO_CARS } from "./demoCars";
+import { demoEmail, personName } from "./demoTeam";
 import { rankSamples } from "./sampleListings";
 
 type Visitor = Awaited<ReturnType<typeof createDemo>>;
 interface FeedLead {
   id: string;
+  assignedTo: string | null;
   vin: string;
   listingTitle: string;
   market: { count: number } | null;
@@ -135,6 +138,47 @@ describe("a visitor's demo", () => {
   });
 });
 
+describe("the demo's teammates", () => {
+  const readTeam = async (): Promise<{ id: string; email: string; role: string; openCars: number; you: boolean }[]> => (await (await team.GET()).json()).people;
+
+  it("have cars of their own, and leave the visitor some", async () => {
+    as(await createDemo());
+    const people = await readTeam();
+    expect(people.map(({ email, role, you }) => [personName(email), role, you])).toEqual([["Alex", "admin", false], ["Jordan", "member", false], ["Demo visitor", "member", true]]);
+    expect(people.every(({ openCars }) => openCars > 0)).toBe(true);
+    expect((await readFeed()).leads.filter(({ assignedTo }) => !assignedTo).length).toBeGreaterThan(1);
+  });
+
+  it("can be given a car, which the visitor can't take back", async () => {
+    const visitor = await createDemo();
+    as(visitor);
+    const car = (await readFeed()).leads.find(({ assignedTo }) => !assignedTo)!;
+    const jordan = demoEmail("jordan", visitor.workspaceId);
+    const { id: assigneeId } = (await readTeam()).find(({ email }) => email === jordan)!;
+    expect(await (await action.POST(send({ leadId: car.id, action: "assign", assigneeId }))).json()).toMatchObject({ assignedTo: jordan });
+    expect((await action.POST(send({ leadId: car.id, action: "unassign" }))).status).toBe(403);
+
+    // Someone else's Jordan isn't theirs to give cars to.
+    as(await createDemo());
+    const [other] = (await readFeed()).leads;
+    expect((await action.POST(send({ leadId: other.id, action: "assign", assigneeId }))).status).toBe(404);
+  });
+
+  it("left a history that adds up", async () => {
+    const { workspaceId } = await createDemo();
+    const people = (await prisma.user.findMany({ where: { workspaceId } })).map(({ email }) => email);
+    const cars = await prisma.lead.findMany({ where: { workspaceId }, include: { assignee: true, activities: { orderBy: { createdAt: "asc" } } } });
+    for (const { vin, createdAt, assignee, activities } of cars) {
+      const [last] = activities.filter(({ type }) => type === "assigned").slice(-1);
+      expect(last?.summary.split(" to ")[1], vin!).toBe(assignee?.email);
+      for (const { actor, createdAt: at } of activities) {
+        expect(people, vin!).toContain(actor);
+        expect(at > createdAt && at <= new Date(), vin!).toBe(true);
+      }
+    }
+  });
+});
+
 describe("cleaning up", () => {
   it("deletes demos after a day, and nothing else", async () => {
     const start = new Date();
@@ -142,7 +186,7 @@ describe("cleaning up", () => {
     const fresh = await createDemo(start);
     await deleteExpiredDemos(start);
     expect(await prisma.workspace.findUnique({ where: { id: old.workspaceId } })).toBeNull();
-    expect(await prisma.user.findUnique({ where: { id: old.id } })).toBeNull();
+    expect(await prisma.user.count({ where: { workspaceId: old.workspaceId } })).toBe(0);
     expect(await prisma.lead.count({ where: { workspaceId: old.workspaceId } })).toBe(0);
     expect(await prisma.lead.count({ where: { workspaceId: fresh.workspaceId } })).toBeGreaterThan(0);
     expect(await prisma.lead.findUnique({ where: { id: "real" } })).not.toBeNull();
@@ -181,8 +225,10 @@ describe("starting one", () => {
   });
 
   it("can't be opened with a password", async () => {
-    const { email } = await createDemo();
+    const { workspaceId } = await createDemo();
     const signIn = (authOptions.providers[0] as any).options.authorize;
-    for (const password of ["!", "", "password"]) expect(await signIn({ email, password }, { headers: {} })).toBeNull();
+    for (const { email } of await prisma.user.findMany({ where: { workspaceId } })) {
+      for (const password of ["!", "", "password"]) expect(await signIn({ email, password }, { headers: {} })).toBeNull();
+    }
   });
 });

@@ -390,7 +390,7 @@ describe("who can manage a team", () => {
 
     const visitor = await createDemo();
     getServerSession.mockResolvedValue({ user: { ...visitor, demo: true } });
-    expect(await load()).toMatchObject({ canManage: false, people: [{ you: true }] });
+    expect(await load()).toMatchObject({ canManage: false, people: [{ you: false }, { you: false }, { you: true }] });
     for (const [what, attempt] of Object.entries(attempts(visitor.id, id))) expect((await attempt()).status, what).toBe(403);
   });
 

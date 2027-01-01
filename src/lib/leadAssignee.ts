@@ -19,7 +19,7 @@ export function withAssignedTo<T extends { assignee: { email: string } | null; a
 }
 
 /** The signed-in user, as the session hands it to the client. */
-export type Viewer = { email?: string | null; role?: string | null; demo?: boolean } | null | undefined;
+export type Viewer = { email?: string | null; role?: string | null } | null | undefined;
 
 /**
  * What the Assign button and the `a` shortcut do for this viewer, matching

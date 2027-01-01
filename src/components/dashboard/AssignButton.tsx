@@ -94,7 +94,7 @@ export function AssignButton({ assignedTo, viewer, teammates, busy, onAssign }: 
         <TeamPicker
           place={place}
           people={others}
-          note={isAdmin(viewer?.role) ? undefined : "Once you pick someone, only they or an admin can change it."}
+          note={isAdmin(viewer?.role) ? undefined : `Once you pick someone, only they or an admin can reassign it.${others.some(({ email }) => isMadeUp(email)) ? " In this demo, that means it stays with them." : ""}`}
           onClose={() => setPlace(null)}
           onPick={({ id, email }) => {
             setPlace(null);

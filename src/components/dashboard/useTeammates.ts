@@ -15,8 +15,7 @@ export interface Teammates {
 
 export function useTeammates(viewer: Viewer): Teammates {
   const [people, setPeople] = useState<Team["people"]>([]);
-  // Each demo has one person in it.
-  const alone = !viewer || viewer.demo === true;
+  const signedIn = Boolean(viewer);
 
   const refresh = useCallback(() => {
     axios
@@ -26,8 +25,8 @@ export function useTeammates(viewer: Viewer): Teammates {
   }, []);
 
   useEffect(() => {
-    if (!alone) refresh();
-  }, [alone, refresh]);
+    if (signedIn) refresh();
+  }, [signedIn, refresh]);
 
   return { people, refresh };
 }

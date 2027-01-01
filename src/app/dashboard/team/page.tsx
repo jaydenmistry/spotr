@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { AnimatePresence } from "motion/react";
-import { Mail, RefreshCw, Users } from "lucide-react";
+import { Mail, RefreshCw } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { INVITE_EMAIL_ID, InviteForm } from "@/components/dashboard/team/InviteForm";
 import { LinkCard, type MadeLink } from "@/components/dashboard/team/LinkCard";
@@ -12,6 +12,7 @@ import { TeamRow, type RowAction } from "@/components/dashboard/team/TeamRow";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Toast } from "@/components/ui/Toast";
+import { isMadeUp, personName } from "@/lib/demoTeam";
 import { expiresLabel, oneTimeLink } from "@/lib/oneTimeLink";
 import { ROLE_INFO, type Role } from "@/lib/roles";
 import { focusWhenReady } from "@/lib/shortcuts";
@@ -178,18 +179,11 @@ export default function TeamPage() {
     },
   ];
 
-  if (demo) {
-    return (
-      <div className="page" style={{ maxWidth: 960 }}>
-        <PageHeader title="Team" subtitle="Everyone who shares the same cars and buy box." />
-        <EmptyState icon={Users} title="It's just you in the demo" body="In a real workspace, an admin invites the rest of the desk from here with a link. Everyone works the same cars, and you can see who's on each one." />
-      </div>
-    );
-  }
+  const addingPeople = demo ? " In a real workspace, an admin invites people from here with a link." : team && !team.canManage ? " Ask an admin to add someone." : "";
 
   return (
     <div className="page" style={{ maxWidth: 960 }}>
-      <PageHeader title="Team" subtitle={`Everyone here shares the same cars and buy box.${team && !team.canManage ? " Ask an admin to add someone." : ""}`} />
+      <PageHeader title="Team" subtitle={`Everyone here shares the same cars and buy box.${addingPeople}`} />
 
       {!team ? (
         failed ? (
@@ -213,9 +207,9 @@ export default function TeamPage() {
             {team.people.map((person) => (
               <TeamRow
                 key={person.id}
-                icon={person.email[0].toUpperCase()}
-                name={person.email}
-                tag={person.you ? "You" : undefined}
+                icon={personName(person.email)[0].toUpperCase()}
+                name={personName(person.email)}
+                tag={person.you ? "You" : isMadeUp(person.email) ? "Made up" : undefined}
                 detail={`${ROLE_INFO[person.role].label} · ${person.openCars === 0 ? "no open cars" : plural(person.openCars, "open car")}`}
                 note={resetNote(person) ?? undefined}
                 actions={team.canManage && !person.you && !person.locked ? personActions(person) : []}

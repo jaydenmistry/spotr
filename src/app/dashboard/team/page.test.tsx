@@ -8,6 +8,7 @@ vi.mock("next-auth/react", () => ({ useSession: () => session() }));
 vi.mock("axios", () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), isAxiosError: (error: { response?: unknown }) => Boolean(error?.response) } }));
 
 import axios from "axios";
+import { demoEmail } from "@/lib/demoTeam";
 import TeamPage from "./page";
 
 const [get, post, patch, remove] = [axios.get, axios.post, axios.patch, axios.delete] as unknown as Mock[];
@@ -263,12 +264,15 @@ describe("TeamPage", () => {
     expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
-  it("explains itself in the demo, which is only ever one person", async () => {
+  it("shows a demo's made-up team by name, and says so", async () => {
     session.mockReturnValue({ data: { user: { demo: true } } });
-    get.mockResolvedValue({ data: team({ canManage: false, people: [person("visitor", { you: true })] }) });
+    const people = [person("alex", { role: "admin", email: demoEmail("alex", "workspace1") }), person("visitor", { you: true, email: demoEmail("visitor", "workspace1") })];
+    get.mockResolvedValue({ data: team({ canManage: false, people }) });
     render(<TeamPage />);
-    expect(screen.getByText("It's just you in the demo")).toBeTruthy();
-    expect(screen.queryByText(/demo\.invalid|visitor@/)).toBeNull();
+    const rows = within(await screen.findByRole("region", { name: "2 people" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringMatching(/^AAlexMade up/), expect.stringMatching(/^DDemo visitorYou/)]);
+    expect(screen.getByText(/In a real workspace, an admin invites people/)).toBeTruthy();
+    expect(screen.queryByText(/demo\.invalid/)).toBeNull();
   });
 
   it("can retry when the team didn't load", async () => {
