@@ -8,6 +8,7 @@
 //   from validated scalars (per-type allowlist); raw client JSON never
 //   reaches the database.
 // - Summaries and details must never contain seller PII (name/phone).
+import { personName } from "./demoTeam";
 import { isTerminalStage } from "./stages";
 import type { LeadRecord } from "./vehicleAnalytics";
 
@@ -184,9 +185,12 @@ export interface ActivityRecord {
   createdAt: string;
 }
 
+/** What a car's history says when someone gets it, and who it came from. */
+export const assignedSummary = (to: string, from?: string | null) => (from ? `Reassigned from ${from} to ${to}` : `Assigned to ${to}`);
+
 /** An activity's summary as one person reads it: their own address becomes "you". Only whole words, since fred@ also contains ed@. */
 export function summaryFor(viewer: string | null | undefined, summary: string): string {
-  return summary.split(" ").map((word) => (word === viewer ? "you" : word)).join(" ");
+  return summary.split(" ").map((word) => (word === viewer ? "you" : personName(word))).join(" ");
 }
 
 export function parseActivityDetail(detail: string | null): Record<string, unknown> | null {

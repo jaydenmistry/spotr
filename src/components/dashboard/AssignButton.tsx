@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { ChevronDown, UserPlus } from "lucide-react";
 import { useDialogFocus } from "@/components/ui/useDialogFocus";
+import { isMadeUp, personName } from "@/lib/demoTeam";
 import { assignToggle, type Viewer } from "@/lib/leadAssignee";
 import { spring } from "@/lib/motion";
 import { isAdmin } from "@/lib/roles";
@@ -102,7 +103,7 @@ export function AssignButton({ assignedTo, viewer, teammates, busy, onAssign }: 
           }}
         />
       )}
-      <span ref={statusRef} role="status" className="sr-only">{given ? `Assigned to ${gaveTo}` : ""}</span>
+      <span ref={statusRef} role="status" className="sr-only">{given ? `Assigned to ${personName(gaveTo)}` : ""}</span>
     </>
   );
 }
@@ -188,11 +189,12 @@ function TeamPicker({ place, people, note, onPick, onClose }: {
                 style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 44, padding: "6px 10px", border: "none", borderRadius: "var(--radius-sm)", outlineOffset: -2, background: "transparent", color: "var(--label)", textAlign: "left", cursor: "pointer" }}
               >
                 <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 28, height: 28, flexShrink: 0, borderRadius: 999, fontSize: 12, fontWeight: 700, color: "var(--tint-text)", background: "rgba(var(--tint-rgb), 0.14)" }}>
-                  {person.email[0].toUpperCase()}
+                  {personName(person.email)[0].toUpperCase()}
                 </span>
                 <span style={{ minWidth: 0 }}>
-                  <span style={{ display: "block", overflowWrap: "anywhere", fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>{person.email}</span>
+                  <span style={{ display: "block", overflowWrap: "anywhere", fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>{personName(person.email)}</span>
                   <span className="t-caption" style={{ display: "block", color: "var(--label-body)" }}>
+                    {isMadeUp(person.email) && "Made up · "}
                     {person.openCars === 0 ? "No open cars" : `${person.openCars} open car${person.openCars === 1 ? "" : "s"}`}
                   </span>
                 </span>

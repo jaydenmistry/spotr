@@ -12,6 +12,7 @@ import { DemoBanner } from "@/components/dashboard/DemoBanner";
 import { CommandPaletteProvider, useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { Kbd, usePaletteShortcutLabel } from "@/components/ui/Kbd";
 import { Toast } from "@/components/ui/Toast";
+import { personName } from "@/lib/demoTeam";
 import { spring } from "@/lib/motion";
 import { isOperatorOnlyPath } from "@/lib/roles";
 
@@ -415,7 +416,7 @@ export function DashboardShell({
       // Someone else may sign in from another tab. The key starts the page over, so it never shows the last person's cars.
       <CommandPaletteProvider key={email} isOperator={operator}>
         <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-          <Sidebar pathname={pathname} name={demo ? "Demo visitor" : email} operator={operator} />
+          <Sidebar pathname={pathname} name={email && personName(email)} operator={operator} />
           <TabBar pathname={pathname} operator={operator} />
           <main className="app-main">
             <CompactTopBar />

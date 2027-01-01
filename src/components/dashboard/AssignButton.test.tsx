@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Sheet } from "@/components/ui/Sheet";
+import { demoEmail } from "@/lib/demoTeam";
 import { AssignButton } from "./AssignButton";
 
 const person = (name: string, openCars = 0) => ({ id: `id-${name}`, email: `${name}@north.example`, role: "member" as const, openCars, you: false, locked: false, resetLink: null });
@@ -47,6 +48,16 @@ describe("AssignButton", () => {
     expect(screen.getByRole("status").textContent).toBe("");
     rerender(row(morgan.email));
     expect(screen.getByRole("status").textContent).toBe("Assigned to morgan@north.example");
+  });
+
+  it("calls a demo's teammates by name, and says they aren't real", async () => {
+    const alex = { ...casey, email: demoEmail("alex", "workspace1") };
+    const { rerender } = render(row(null, { people: [alex] }));
+    await userEvent.click(arrow());
+    expect(names().map((name) => name.textContent)).toEqual(["AAlexMade up · 1 open car"]);
+    await userEvent.click(names()[0]);
+    rerender(row(alex.email, { people: [alex] }));
+    expect(screen.getByRole("status").textContent).toBe("Assigned to Alex");
   });
 
   it("works from the keyboard", async () => {

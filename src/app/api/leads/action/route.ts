@@ -5,6 +5,7 @@ import { FEED_ACTIONS, isFeedAction, type FeedAction } from "@/lib/feedActions";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { ASSIGNEE, withAssignedTo } from "@/lib/leadAssignee";
 import {
+  assignedSummary,
   buildOutcomeDetail,
   isOutcomeReason,
   outcomeReasonLabel,
@@ -98,10 +99,7 @@ function getActionEffect(
       return {
         noop: lead.assignedToId === assignee.id,
         data: { assignee: { connect: { id: assignee.id } } },
-        activity: {
-          type: "assigned",
-          summary: previous ? `Reassigned from ${previous} to ${assignee.email}` : `Assigned to ${assignee.email}`,
-        },
+        activity: { type: "assigned", summary: assignedSummary(assignee.email, previous) },
       };
     }
     case "unassign": {

@@ -9,6 +9,7 @@ import {
   getVehicleTitle,
   type LeadRecord,
 } from "@/lib/vehicleAnalytics";
+import { personName } from "@/lib/demoTeam";
 import type { Recommendation } from "@/lib/opportunity";
 import { isTerminalStage } from "@/lib/stages";
 import { getFollowUpStatus, summaryFor } from "@/lib/followUp";
@@ -417,7 +418,7 @@ export default function BoardLeadCard({
               }}
             >
               <UserRound style={{ width: 9, height: 9 }} aria-hidden="true" />
-              {lead.assignedTo === you ? "You" : initialsOf(lead.assignedTo)}
+              {lead.assignedTo === you ? "You" : initialsOf(personName(lead.assignedTo))}
             </span>
           )}
         </div>

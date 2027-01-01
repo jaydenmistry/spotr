@@ -24,6 +24,7 @@ import {
   getVehicleTitle,
   type LeadRecord,
 } from "@/lib/vehicleAnalytics";
+import { personName } from "@/lib/demoTeam";
 import { isFixtureLead, SOURCE_LABELS, type OpportunityAssessment } from "@/lib/opportunity";
 import type { FeedAction } from "@/lib/feedActions";
 import type { Viewer } from "@/lib/leadAssignee";
@@ -82,7 +83,6 @@ export default function OpportunityCard({
   // Shared helper — must match the dossier's fixture detection exactly.
   const isSample = isFixtureLead(lead);
   const isWatched = Boolean(lead.watchedAt);
-  const isAssigned = Boolean(lead.assignedTo);
   const locationText = [lead.city, lead.state].filter(Boolean).join(", ");
   const recColor = RECOMMENDATION_COLORS[assessment.recommendation];
   const { maxOffer, buyBoxMatch } = assessment;
@@ -361,10 +361,10 @@ export default function OpportunityCard({
             {assessment.completeness.present}/{assessment.completeness.total} data points
             {assessment.completeness.missing.length > 0 && ` · missing ${assessment.completeness.missing.join(", ")}`}
           </span>
-          {isAssigned && (
+          {lead.assignedTo && (
             <span style={{ ...chipStyle, minWidth: 0, overflowWrap: "anywhere", color: "var(--blue)", background: "rgba(var(--blue-rgb), 0.12)" }}>
               <UserCheck style={{ width: 12, height: 12, flexShrink: 0 }} />
-              {lead.assignedTo === viewer?.email ? "You" : lead.assignedTo}
+              {personName(lead.assignedTo, viewer?.email)}
             </span>
           )}
         </div>

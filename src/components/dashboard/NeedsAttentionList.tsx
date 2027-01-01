@@ -7,6 +7,7 @@ import {
   getVehicleTitle,
   type LeadRecord,
 } from "@/lib/vehicleAnalytics";
+import { personName } from "@/lib/demoTeam";
 import type { Recommendation } from "@/lib/opportunity";
 import type { AttentionEntry, AttentionGroup } from "@/lib/pipeline";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -195,7 +196,7 @@ export default function NeedsAttentionList({
                       <UserCheck style={{ width: 11, height: 11, flexShrink: 0 }} aria-hidden="true" />
                       <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <span className="sr-only">Assigned to </span>
-                        {lead.assignedTo === you ? "You" : lead.assignedTo}
+                        {personName(lead.assignedTo, you)}
                       </span>
                     </span>
                   )}

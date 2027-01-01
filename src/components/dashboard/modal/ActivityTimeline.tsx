@@ -18,6 +18,7 @@ import {
   UserCheck,
   UserPlus,
 } from "lucide-react";
+import { personName } from "@/lib/demoTeam";
 import { parseActivityDetail, summaryFor, type ActivityRecord } from "@/lib/followUp";
 import type { LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -246,7 +247,7 @@ export default function ActivityTimeline({
                       )}
                       <p className="tabular" style={{ fontSize: 12, color: "var(--label-secondary)", marginTop: 2 }}>
                         {timeFormatter.format(new Date(activity.createdAt))}
-                        {activity.actor ? ` · ${activity.actor === you ? "You" : activity.actor}` : ""}
+                        {activity.actor ? ` · ${personName(activity.actor, you)}` : ""}
                       </p>
                     </div>
                   </div>
