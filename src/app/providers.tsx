@@ -1,7 +1,7 @@
 "use client";
 
-import { SessionProvider } from "next-auth/react";
 import { MotionConfig } from "motion/react";
+import { SessionProvider } from "@/components/auth/SessionProvider";
 import { spring } from "@/lib/motion";
 
 /** reducedMotion="user" drops transforms for people who ask for less motion; fades still play. */
