@@ -163,8 +163,9 @@ function FeedPageContent() {
   const [appliedLink, setAppliedLink] = useState(searchParams.toString());
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // After a keyboard pass: the passed card, and the neighbour to focus once it's gone.
-  const refocusAfterPass = useRef<{ passedId: string; nextId: string | null } | null>(null);
+  // The card someone was last in, and the list's order the last time it held still.
+  const lastCard = useRef<string | null>(null);
+  const lastOrder = useRef<string[]>([]);
 
   /** An open dossier shows what goes wrong in it, so neither starts out with the other's message. */
   const showDossier = (lead: FeedLead | null) => {
@@ -270,6 +271,7 @@ function FeedPageContent() {
     (nextView: FeedView) => {
       // Nothing would load, so "Loading" would never go away.
       if (nextView === view) return;
+      lastCard.current = null;
       setView(nextView);
       setPage(1);
       setLoading(true);
@@ -308,7 +310,6 @@ function FeedPageContent() {
         }
       } catch (error) {
         console.error("Feed action failed", error);
-        refocusAfterPass.current = null;
         setActionError(
           axios.isAxiosError(error) && error.response?.status === 401
             ? "Your session has expired. Please sign in again."
@@ -387,8 +388,6 @@ function FeedPageContent() {
         if (assign) handleAction(currentLead.id, assign.action);
       } else if (key === "p") {
         claim();
-        const nextId = (leads[currentIndex + 1] ?? leads[currentIndex - 1])?.id ?? null;
-        refocusAfterPass.current = { passedId: currentLead.id, nextId };
         handleAction(currentLead.id, "pass");
       }
     }
@@ -400,18 +399,28 @@ function FeedPageContent() {
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
-  // After a keyboard pass, keep the buyer's place: focus whichever card
-  // slid into the passed card's slot.
-  // Waits until the refetched list no longer contains the passed card, and
-  // targets by id so the card still animating out is never chosen.
+  // When the card someone's in leaves the list (passed, handed over, unwatched),
+  // the one that took its place gets the focus. Otherwise the keyboard would be
+  // back at the top of the page.
   useEffect(() => {
-    const target = refocusAfterPass.current;
-    if (!target || loading || refreshing || pendingPass) return;
-    if (leads.some((lead) => lead.id === target.passedId)) return;
-    refocusAfterPass.current = null;
-    const cards = cardsIn(listRef.current).filter((card) => card.dataset.leadId !== target.passedId);
-    focusCard(cards.find((card) => card.dataset.leadId === target.nextId) ?? cards[0]);
-  }, [leads, loading, refreshing, pendingPass]);
+    if (loading || refreshing || pendingPass || dossierLead) return;
+    const before = lastOrder.current;
+    const order = leads.map((lead) => lead.id);
+    lastOrder.current = order;
+    const left = lastCard.current;
+    if (!left || order.includes(left)) return;
+    lastCard.current = null;
+    // It's lost if it's nowhere, or still in the card that's sliding out. If it's anywhere else, they've moved on.
+    const focused = document.activeElement;
+    if (focused !== document.body && focused?.closest<HTMLElement>("[data-lead-id]")?.dataset.leadId !== left) return;
+    const index = before.indexOf(left);
+    const next = [...before.slice(index + 1), ...before.slice(0, Math.max(index, 0)).reverse()].find((id) => order.includes(id));
+    const place = next
+      ? cardsIn(listRef.current).find((card) => card.dataset.leadId === next)?.querySelector<HTMLElement>("[data-card-focus]")
+      : order.length === 0 && document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    // It's where the last one was, so there's nowhere to scroll.
+    if (place) place.focus({ preventScroll: true });
+  }, [leads, loading, refreshing, pendingPass, dossierLead]);
 
   // It waits for the dossier that's covering it.
   useEffect(() => {
@@ -499,10 +508,7 @@ function FeedPageContent() {
           description="A standardized reason keeps the pipeline honest about why opportunities were rejected."
           confirmLabel="Pass"
           busy={busyLeadId === pendingPass}
-          onCancel={() => {
-            refocusAfterPass.current = null;
-            setPendingPass(null);
-          }}
+          onCancel={() => setPendingPass(null)}
           onConfirm={(reason, note) => {
             void performAction(pendingPass, "pass", { reason, note: note ?? undefined }).finally(() =>
               setPendingPass(null)
@@ -715,6 +721,11 @@ function FeedPageContent() {
             variants={listContainer}
             initial="hidden"
             animate="show"
+            onFocus={({ target }) => {
+              // Menus opened from a card are drawn outside of it, and don't count as leaving it.
+              const card = target.closest<HTMLElement>("[data-lead-id]");
+              if (card) lastCard.current = card.dataset.leadId ?? null;
+            }}
             style={{ display: "flex", flexDirection: "column", gap: 12, opacity: refreshing ? 0.55 : 1, transition: "opacity 0.2s" }}
           >
             <AnimatePresence mode="popLayout" initial={false}>

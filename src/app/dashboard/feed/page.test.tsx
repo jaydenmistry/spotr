@@ -305,12 +305,61 @@ describe("the tabs", () => {
     expect(askedFor()).toEqual(["active", "watching"]);
   });
 
+  it("a car you let go of leaves My cars, and the keyboard moves on to the next one", async () => {
+    const user = await openTab("My cars");
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[1], assignedTo: null } });
+    await user.keyboard("jj");
+    mockFeed([MINE[0], MINE[2]]);
+    await user.keyboard("a");
+    await waitFor(() => expect(focusedCardTitle()).toBe("lead-03"));
+    expect(askedFor()).toEqual(["active", "mine", "mine"]);
+    expect(screen.getByText("The Second Car isn't yours anymore.").closest('[role="status"]')).toBeTruthy();
+  });
+
+  it("the last one to leave hands the keyboard back to the tab", async () => {
+    const user = await openTab("My cars", [MINE[0]]);
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[0], assignedTo: CASEY.email } });
+    await user.keyboard("j");
+    mockFeed([]);
+    await user.keyboard("a");
+    await screen.findByText("No open cars assigned to you");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: "My cars" })));
+    expect(screen.getByText("casey@spotr.test has the First Car now.")).toBeTruthy();
+  });
+
+  it("leaves the keyboard alone if it's somewhere else by then", async () => {
+    const user = await openTab("My cars");
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[1], assignedTo: null } });
+    await user.keyboard("jja");
+    await screen.findByText("The Second Car isn't yours anymore.");
+    mockFeed([MINE[0], MINE[2]]);
+    const watching = screen.getByRole("tab", { name: "Watching" });
+    await user.click(watching);
+    await waitFor(() => expect(askedFor().at(-1)).toBe("watching"));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open dossier for/ })).toHaveLength(2));
+    expect(document.activeElement).toBe(watching);
+  });
+
   it("a car you take over or keep stays where it is", async () => {
     const user = await openTab("My cars");
     (axios.post as Mock).mockResolvedValue({ data: { ...MINE[0], watchedAt: null } });
     await user.keyboard("jw");
     await waitFor(() => expect(axios.post).toHaveBeenCalled());
     expect(askedFor()).toEqual(["active", "mine"]);
+  });
+
+  it("an open dossier stays up to date when its car leaves the tab behind it", async () => {
+    const user = await openTab("Watching");
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[0], watchedAt: null } });
+    await user.click(screen.getByRole("button", { name: /Open dossier for First Car/ }));
+    const dossier = within(await screen.findByRole("dialog", { name: /First Car dossier/ }));
+    mockFeed([MINE[1], MINE[2]]);
+    await user.click(dossier.getByRole("button", { name: "Watching" }));
+    expect(await dossier.findByRole("button", { name: "Watch" })).toBeTruthy();
+    expect(askedFor()).toEqual(["active", "watching", "watching"]);
+    // Closing it puts the keyboard on the car that took its place.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(focusedCardTitle()).toBe("lead-02"));
   });
 
   it("changing your mind in the dossier brings the car back to the tab", async () => {

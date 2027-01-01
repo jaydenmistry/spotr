@@ -382,13 +382,14 @@ export default function OpportunityCard({
             </button>
           ) : (
             <>
+              {/* Busy, it ignores clicks instead of being disabled, which would drop the keyboard's place. */}
               <button
                 type="button"
-                disabled={busy}
+                aria-disabled={busy}
                 aria-pressed={isWatched}
-                onClick={() => onAction(lead.id, isWatched ? "unwatch" : "watch")}
+                onClick={() => !busy && onAction(lead.id, isWatched ? "unwatch" : "watch")}
                 className={`btn btn-sm pressable ${isWatched ? "btn-plain" : "btn-secondary"}`}
-                style={isWatched ? { background: "rgba(var(--tint-rgb), 0.14)" } : undefined}
+                style={{ opacity: busy ? 0.45 : undefined, ...(isWatched && { background: "rgba(var(--tint-rgb), 0.14)" }) }}
               >
                 <motion.span key={String(isWatched)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={spring.bouncy} style={{ display: "inline-flex" }}>
                   <Eye style={{ width: 14, height: 14 }} />

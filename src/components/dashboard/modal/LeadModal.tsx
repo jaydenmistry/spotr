@@ -482,10 +482,10 @@ export default function LeadModal({
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
                           <button
                             type="button"
-                            disabled={actionBusy}
-                            onClick={() => onAction(lead.id, isWatched ? "unwatch" : "watch")}
+                            aria-disabled={actionBusy}
+                            onClick={() => !actionBusy && onAction(lead.id, isWatched ? "unwatch" : "watch")}
                             className={`btn btn-sm pressable ${isWatched ? "btn-plain" : "btn-secondary"}`}
-                            style={isWatched ? { background: "rgba(var(--tint-rgb), 0.14)" } : undefined}
+                            style={{ opacity: actionBusy ? 0.45 : undefined, ...(isWatched && { background: "rgba(var(--tint-rgb), 0.14)" }) }}
                           >
                             <Eye style={{ width: 14, height: 14 }} />
                             {isWatched ? "Watching" : "Watch"}
