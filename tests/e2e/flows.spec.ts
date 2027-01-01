@@ -75,6 +75,33 @@ test("signed-out visitors sign in and land where they were headed", async ({ bro
   await page.getByLabel("Password").fill("e2e-orchid-lantern-29");
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/dashboard\/inventory$/);
+  // The page itself, since a session it didn't notice would send them right back.
+  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await context.close();
+});
+
+test("a session check that fails leaves people where they are, until one says they're signed out", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: "tests/e2e/.auth/admin.json" });
+  const page = await context.newPage();
+  await page.goto("/dashboard/feed");
+  const openDossier = page.getByRole("button", { name: /^open dossier$/i }).first();
+  await openDossier.waitFor();
+  // What the page hears when someone comes back to its tab.
+  const comeBack = () => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+
+  await page.route("**/api/auth/session", (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/api/auth/session"));
+  await comeBack();
+  await failed;
+  await openDossier.click();
+  await expect(page.getByRole("dialog", { name: /dossier$/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\/feed$/);
+
+  await page.unroute("**/api/auth/session");
+  await context.clearCookies();
+  await comeBack();
+  await expect(page).toHaveURL(/\/login$/);
   await context.close();
 });
 
