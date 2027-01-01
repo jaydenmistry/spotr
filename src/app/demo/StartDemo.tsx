@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getSession, signIn } from "next-auth/react";
+import { signIn } from "next-auth/react";
+import { readSession } from "@/components/auth/SessionProvider";
 import { demoErrorMessage } from "@/lib/login";
 
 const DEMO_HOME = "/dashboard/feed";
@@ -16,7 +17,7 @@ export function StartDemo() {
 
   const start = useCallback(async () => {
     const enter = async () => {
-      if (await getSession()) return;
+      if (await readSession()) return;
       const result = await signIn("demo", { redirect: false });
       if (!result?.ok) throw new Error(result?.error ?? "");
     };
