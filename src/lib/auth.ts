@@ -24,7 +24,10 @@ const HOUR_MS = 60 * 60 * 1000;
 // does for a real account and the timing doesn't reveal which emails have one.
 const NO_ACCOUNT_HASH = bcrypt.hashSync("no account", 10);
 
-export const authOptions: AuthOptions = {
+/** What the jwt callback throws when a session is over, rather than one it couldn't check. */
+class SessionOver extends Error {}
+
+export const authOptions = {
   providers: [
     CredentialsProvider({
       name: "Credentials",
@@ -104,8 +107,9 @@ export const authOptions: AuthOptions = {
       // Every session check re-reads the account, so a password change, a
       // seed lockout (both bump sessionVersion), a deletion or a role change
       // takes effect on the next request. Throwing makes NextAuth clear the
-      // cookie and treat the request as signed out. Tokens from before
-      // sessionVersion existed carry none and are revoked too.
+      // cookie and treat the request as signed out, even if it was the lookup
+      // that failed (see checkSession). Tokens from before sessionVersion
+      // existed carry none and are revoked too.
       const row = token.sub
         ? await prisma.user.findUnique({
             where: { id: token.sub },
@@ -114,7 +118,7 @@ export const authOptions: AuthOptions = {
         : null;
       const over = row?.workspace.expiresAt && row.workspace.expiresAt <= new Date();
       if (!row || over || row.sessionVersion !== token.sessionVersion) {
-        throw new Error("Session revoked");
+        throw new SessionOver("Session revoked");
       }
       token.role = toRole(row.role);
       token.operator = row.operator;
@@ -134,7 +138,29 @@ export const authOptions: AuthOptions = {
       return session;
     },
   },
-};
+} satisfies AuthOptions;
+
+/**
+ * Runs something in NextAuth that checks a session, and says whether the check
+ * itself failed. To NextAuth that's the same as being signed out, but a busy
+ * database is no reason to send someone back to the login page.
+ */
+export async function checkSession<T>(run: (options: AuthOptions) => Promise<T>): Promise<{ result: T; failed: boolean }> {
+  let failed = false;
+  const jwt: typeof authOptions.callbacks.jwt = async (params) => {
+    try {
+      return await authOptions.callbacks.jwt(params);
+    } catch (error) {
+      failed = !(error instanceof SessionOver);
+      throw error;
+    }
+  };
+  const result = await run({ ...authOptions, callbacks: { ...authOptions.callbacks, jwt } });
+  return { result, failed };
+}
+
+/** Not a 401, which would say they're signed out. */
+export const sessionCheckFailed = () => NextResponse.json({ error: "Spotr couldn't check your account just now. Try again in a moment." }, { status: 503 });
 
 export interface Member {
   id: string;
@@ -150,7 +176,9 @@ export interface Member {
 
 /** Gate for everything a workspace owns. Routes use the `db` it returns, not the plain client. */
 export async function requireMember(): Promise<Member | { response: NextResponse }> {
-  const user = (await getServerSession(authOptions))?.user;
+  const { result: session, failed } = await checkSession((options) => getServerSession(options));
+  if (failed) return { response: sessionCheckFailed() };
+  const user = session?.user;
   if (!user?.id || !user.email || !user.workspaceId) {
     return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }

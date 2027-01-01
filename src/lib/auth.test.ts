@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import bcrypt from "bcryptjs";
-import type { JWT } from "next-auth/jwt";
+import { getServerSession } from "next-auth";
+import { encode, type JWT } from "next-auth/jwt";
 
 const findUnique = vi.fn();
 vi.mock("@/lib/db/prisma", () => ({
   prisma: { user: { findUnique: (...args: unknown[]) => findUnique(...args) } },
 }));
 
-import { authOptions } from "./auth";
+import { authOptions, checkSession } from "./auth";
 
 const jwt = (token: JWT, user?: { id: string; role?: "admin" | "member"; operator?: boolean; sessionVersion?: number }) =>
   authOptions.callbacks!.jwt!({ token, user, account: null } as any);
 
-beforeEach(() => findUnique.mockReset());
+// `void`, because Vitest would call a returned mock again as cleanup.
+beforeEach(() => void findUnique.mockReset());
 
 describe("sign-in", () => {
   const signIn = (email: string, password: string) =>
@@ -65,5 +67,31 @@ describe("jwt callback", () => {
     await expect(jwt({ sub: "u1", email: "a@b.co" })).rejects.toThrow(/revoked/);
     findUnique.mockResolvedValue(null);
     await expect(jwt({ sub: "gone", sessionVersion: 0 })).rejects.toThrow(/revoked/);
+  });
+});
+
+describe("a session check", () => {
+  /** Runs NextAuth's own code on a signed-in cookie, and says what it does with that cookie. */
+  const check = async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const secret = "test-secret";
+    const cookie = await encode({ secret, token: { sub: "u1", email: "buyer@example.com", sessionVersion: 0 } });
+    const setHeader = vi.fn();
+    const request = { headers: {}, cookies: { "next-auth.session-token": cookie } } as any;
+    const { result, failed } = await checkSession((options) => getServerSession(request, { getHeader: () => undefined, setHeader } as any, { ...options, secret }));
+    return { user: result?.user?.id, failed, clearsCookie: /session-token=;/.test(String(setHeader.mock.calls)) };
+  };
+
+  it("knows who's signed in, and whose session is over", async () => {
+    const account = { role: "member", operator: false, sessionVersion: 0, workspaceId: "w1", workspace: { kind: "team", expiresAt: null } };
+    findUnique.mockResolvedValue(account);
+    expect(await check()).toEqual({ user: "u1", failed: false, clearsCookie: false });
+    findUnique.mockResolvedValue({ ...account, sessionVersion: 1 });
+    expect(await check()).toEqual({ user: undefined, failed: false, clearsCookie: true });
+  });
+
+  it("says so when it failed, which NextAuth takes for signed out", async () => {
+    findUnique.mockRejectedValue(new Error("Operations timed out: the database is busy"));
+    expect(await check()).toEqual({ user: undefined, failed: true, clearsCookie: true });
   });
 });
