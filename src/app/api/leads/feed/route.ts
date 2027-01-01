@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { requireMember } from "@/lib/auth";
 import { demoValuation } from "@/lib/demoCars";
+import { FEED_VIEWS, type FeedView } from "@/lib/feedViews";
 import { feedListingFilter } from "@/lib/leadFilters";
 import { TERMINAL_STAGES } from "@/lib/stages";
 import { loadBuyBoxConfig } from "@/lib/buyBoxStore";
@@ -29,6 +30,10 @@ function parseSort(value: string | null): FeedSort {
   return (SORTS as readonly string[]).includes(value ?? "") ? (value as FeedSort) : "score";
 }
 
+function parseView(value: string | null): FeedView {
+  return (FEED_VIEWS as readonly string[]).includes(value ?? "") ? (value as FeedView) : "active";
+}
+
 function parseRecommendation(value: string | null): Recommendation | null {
   return (RECOMMENDATIONS as readonly string[]).includes(value ?? "") ? (value as Recommendation) : null;
 }
@@ -50,8 +55,7 @@ export async function GET(request: Request) {
     const sort = parseSort(params.get("sort"));
     const recommendationFilter = parseRecommendation(params.get("recommendation"));
     const q = (params.get("q") ?? "").trim().slice(0, 60);
-    const viewParam = params.get("view");
-    const view = viewParam === "passed" || viewParam === "watching" ? viewParam : "active";
+    const view = parseView(params.get("view"));
 
     const listingFilter = feedListingFilter(member);
     const openOpportunity: Prisma.LeadWhereInput[] = [
@@ -59,12 +63,12 @@ export async function GET(request: Request) {
       { passedAt: null },
       { stage: { notIn: TERMINAL_STAGES } },
     ];
-    const viewFilter: Prisma.LeadWhereInput[] =
-      view === "passed"
-        ? [listingFilter, { passedAt: { not: null } }]
-        : view === "watching"
-        ? [...openOpportunity, { watchedAt: { not: null } }]
-        : openOpportunity;
+    const viewFilters: Record<FeedView, Prisma.LeadWhereInput[]> = {
+      active: openOpportunity,
+      mine: [...openOpportunity, { assignedToId: member.id }],
+      watching: [...openOpportunity, { watchedAt: { not: null } }],
+      passed: [listingFilter, { passedAt: { not: null } }],
+    };
     // SQLite LIKE is case-insensitive for ASCII, so `contains` works as search.
     const searchFilter: Prisma.LeadWhereInput[] = q
       ? [
@@ -79,7 +83,7 @@ export async function GET(request: Request) {
           },
         ]
       : [];
-    const where: Prisma.LeadWhereInput = { AND: [...viewFilter, ...searchFilter] };
+    const where: Prisma.LeadWhereInput = { AND: [...viewFilters[view], ...searchFilter] };
 
     // The candidate set must be pre-ordered by the field the user is sorting
     // on — capping a newest-first set and then sorting by age/distance in

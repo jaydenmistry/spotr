@@ -288,12 +288,64 @@ describe("the tabs", () => {
     return user;
   };
 
+  it("My cars asks for yours, and explains itself when there aren't any", async () => {
+    mockFeed();
+    const user = await renderFeed();
+    mockFeed([]);
+    await user.click(screen.getByRole("tab", { name: "My cars" }));
+    expect(await screen.findByText("No open cars assigned to you")).toBeTruthy();
+    expect(askedFor()).toEqual(["active", "mine"]);
+  });
+
   it("clicking the one you're on changes nothing", async () => {
     const user = await openTab("Watching");
     await user.click(screen.getByRole("tab", { name: "Watching" }));
     expect(screen.queryByText("Loading opportunities…")).toBeNull();
     expect(screen.getAllByRole("button", { name: /^Open dossier for/ })).toHaveLength(3);
     expect(askedFor()).toEqual(["active", "watching"]);
+  });
+
+  it("a car you take over or keep stays where it is", async () => {
+    const user = await openTab("My cars");
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[0], watchedAt: null } });
+    await user.keyboard("jw");
+    await waitFor(() => expect(axios.post).toHaveBeenCalled());
+    expect(askedFor()).toEqual(["active", "mine"]);
+  });
+
+  it("changing your mind in the dossier brings the car back to the tab", async () => {
+    const user = await openTab("My cars", [MINE[0]]);
+    await user.click(screen.getByRole("button", { name: /Open dossier for First Car/ }));
+    const dossier = within(await screen.findByRole("dialog", { name: /First Car dossier/ }));
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[0], assignedTo: null } });
+    mockFeed([]);
+    await user.click(dossier.getByRole("button", { name: "Unassign" }));
+    (axios.post as Mock).mockResolvedValue({ data: MINE[0] });
+    const again = await dossier.findByRole("button", { name: "Assign to me" });
+    mockFeed([MINE[0]]);
+    await user.click(again);
+    await dossier.findByRole("button", { name: "Unassign" });
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: /Open dossier for First Car/ })).toBeTruthy();
+    expect(screen.queryByText("The First Car isn't yours anymore.")).toBeNull();
+  });
+
+  it("Undo shows right away when a pass follows a hand-over", async () => {
+    const user = await openTab("My cars");
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[0], assignedTo: null } });
+    await user.keyboard("ja");
+    await screen.findByText("The First Car isn't yours anymore.");
+    (axios.post as Mock).mockResolvedValue({ data: { ...MINE[1], passedAt: "2026-10-29T00:00:00.000Z" } });
+    await user.click(within(document.querySelector<HTMLElement>('[data-lead-id="lead-02"]')!).getByRole("button", { name: "Pass" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pass on this vehicle" });
+    await user.selectOptions(within(dialog).getByRole("combobox"), within(dialog).getAllByRole("option")[1]);
+    await user.click(within(dialog).getByRole("button", { name: "Pass" }));
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  it("counts one car as one car", async () => {
+    await openTab("My cars", [MINE[0]]);
+    expect(screen.getByText(/^Showing/).textContent).toBe("Showing 1–1 of 1 open car assigned to you");
   });
 });
 

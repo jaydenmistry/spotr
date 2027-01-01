@@ -6,16 +6,18 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Eye, FilterX, Keyboard, Radar, RefreshCw, Search, ThumbsDown, Undo2, X } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Eye, FilterX, Keyboard, Radar, RefreshCw, Search, ThumbsDown, Undo2, UserCheck, X, type LucideIcon } from "lucide-react";
 import OpportunityCard from "@/components/dashboard/feed/OpportunityCard";
 import LeadModal from "@/components/dashboard/modal/LeadModal";
 import OutcomeReasonDialog from "@/components/dashboard/OutcomeReasonDialog";
 import { useTeammates } from "@/components/dashboard/useTeammates";
+import { personName } from "@/lib/demoTeam";
 import type { FeedAction } from "@/lib/feedActions";
+import { FEED_VIEWS, type FeedView } from "@/lib/feedViews";
 import { assignToggle } from "@/lib/leadAssignee";
 import type { OutcomeReasonCode } from "@/lib/followUp";
 import type { OpportunityAssessment, Recommendation } from "@/lib/opportunity";
-import { type LeadRecord } from "@/lib/vehicleAnalytics";
+import { getVehicleTitle, type LeadRecord } from "@/lib/vehicleAnalytics";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toast } from "@/components/ui/Toast";
@@ -27,7 +29,50 @@ import { hasOpenDialog } from "@/components/ui/useDialogFocus";
 import { Kbd } from "@/components/ui/Kbd";
 import { isPlainKey, singleKeyShortcutsEnabled } from "@/lib/shortcuts";
 
-type FeedView = "active" | "watching" | "passed";
+/** What each tab says about what's in it, or that nothing is. */
+const TABS: Record<FeedView, { label: string; icon: LucideIcon; one: string; many: string; emptyTitle: string; emptyBody: React.ReactNode }> = {
+  active: {
+    label: "Opportunities",
+    icon: Radar,
+    one: "opportunity",
+    many: "opportunities",
+    emptyTitle: "No opportunities yet",
+    emptyBody: (
+      <>
+        Pull fresh listings from the{" "}
+        <Link href="/dashboard" style={{ color: "var(--tint-text)", fontWeight: 600, textDecoration: "none" }}>
+          Pipeline
+        </Link>{" "}
+        page, or check the Passed tab to restore a vehicle.
+      </>
+    ),
+  },
+  mine: {
+    label: "My cars",
+    icon: UserCheck,
+    one: "open car assigned to you",
+    many: "open cars assigned to you",
+    emptyTitle: "No open cars assigned to you",
+    emptyBody: "Click Assign to me on a car to start working it. Cars someone gives you show up here too.",
+  },
+  watching: {
+    label: "Watching",
+    icon: Eye,
+    one: "watched opportunity",
+    many: "watched opportunities",
+    emptyTitle: "Not watching anything yet",
+    emptyBody: "Click Watch on any opportunity to build your shortlist here.",
+  },
+  passed: {
+    label: "Passed",
+    icon: ThumbsDown,
+    one: "passed vehicle",
+    many: "passed vehicles",
+    emptyTitle: "No passed vehicles",
+    emptyBody: "Vehicles you pass on will collect here and can be restored to the feed.",
+  },
+};
+
 type FeedSort = "score" | "newest" | "margin" | "distance" | "age";
 
 type FeedLead = LeadRecord & { assessment: OpportunityAssessment };
@@ -44,12 +89,6 @@ interface FeedResponse {
   assessedCount: number;
   buyBoxPersisted: boolean;
 }
-
-const VIEW_TABS: Array<{ view: FeedView; label: string }> = [
-  { view: "active", label: "Opportunities" },
-  { view: "watching", label: "Watching" },
-  { view: "passed", label: "Passed" },
-];
 
 const SORT_OPTIONS: Array<{ value: FeedSort; label: string }> = [
   { value: "score", label: "Opportunity score" },
@@ -75,7 +114,10 @@ function loadErrorMessage(error: unknown) {
   return "Couldn't load the opportunity feed. Check your connection and try again.";
 }
 
-const VIEW_ICONS = { active: Radar, watching: Eye, passed: ThumbsDown } as const;
+/** How long a message about a car that left the tab stays up. */
+const NOTICE_MS = 5000;
+
+const cardsIn = (list: HTMLElement | null) => Array.from(list?.querySelectorAll<HTMLElement>("[data-lead-id]") ?? []);
 
 export default function FeedPage() {
   // useSearchParams needs a Suspense boundary (see Next's use-search-params docs).
@@ -95,6 +137,7 @@ function FeedPageContent() {
   const { openHelp, shortcutsEnabled } = useCommandPalette();
   // Decides which assign action the cards offer; the API enforces the same rule.
   const viewer = useSession().data?.user;
+  const you = viewer?.email;
   const teammates = useTeammates(viewer);
   const [leads, setLeads] = useState<FeedLead[]>([]);
   const [total, setTotal] = useState(0);
@@ -105,6 +148,7 @@ function FeedPageContent() {
   const [busyLeadId, setBusyLeadId] = useState<string | null>(null);
   const [lastPassed, setLastPassed] = useState<LeadRecord | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [view, setView] = useState<FeedView>("active");
   const [sort, setSort] = useState<FeedSort>("score");
@@ -237,6 +281,7 @@ function FeedPageContent() {
     async (leadId: string, action: FeedAction, extra?: { reason?: OutcomeReasonCode; note?: string; assigneeId?: string }) => {
       setBusyLeadId(leadId);
       setActionError(null);
+      setNotice(null);
       try {
         const res = await axios.post<LeadRecord>("/api/leads/action", { leadId, action, ...extra });
         const updated = res.data;
@@ -247,12 +292,19 @@ function FeedPageContent() {
         } else if (action === "unpass") {
           setLastPassed((prev) => (prev?.id === leadId ? null : prev));
           refetch();
-        } else if (action === "unwatch" && view === "watching") {
-          refetch();
         } else {
           setLeads((prev) => prev.map((lead) => (lead.id === leadId ? { ...lead, ...updated } : lead)));
           // Keep an open dossier's watch/assign state in sync with the action.
           setDossierLead((prev) => (prev?.id === leadId ? { ...prev, ...updated } : prev));
+          // These change what belongs in this tab. An open dossier can also bring back a car that just left.
+          const car = getVehicleTitle(updated);
+          if (view === "watching" && (action === "watch" || action === "unwatch")) {
+            if (action === "unwatch") setNotice(`You stopped watching the ${car}.`);
+            refetch();
+          } else if (view === "mine" && (action === "assign" || action === "unassign")) {
+            if (updated.assignedTo !== you) setNotice(updated.assignedTo ? `${personName(updated.assignedTo)} has the ${car} now.` : `The ${car} isn't yours anymore.`);
+            refetch();
+          }
         }
       } catch (error) {
         console.error("Feed action failed", error);
@@ -268,7 +320,7 @@ function FeedPageContent() {
         setBusyLeadId(null);
       }
     },
-    [refetch, view]
+    [refetch, view, you]
   );
 
   // Passing requires a standardized reason — intercept and ask first.
@@ -288,7 +340,6 @@ function FeedPageContent() {
   const hasFilters = Boolean(q || recFilter);
 
   // ── Keyboard shortcuts (single keys; guarded so typing and dialogs win) ──
-  const cardElements = () => Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-lead-id]") ?? []);
   const focusCard = (card: HTMLElement | undefined) => {
     const target = card?.querySelector<HTMLElement>("[data-card-focus]");
     if (!target) return;
@@ -300,7 +351,7 @@ function FeedPageContent() {
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (!singleKeyShortcutsEnabled() || hasOpenDialog() || !isPlainKey(event)) return;
     const key = event.key;
-    const cards = cardElements();
+    const cards = cardsIn(listRef.current);
     const currentIndex = cards.findIndex((card) => card.contains(document.activeElement));
     const currentLead = currentIndex >= 0 ? leads.find((lead) => lead.id === cards[currentIndex].dataset.leadId) : undefined;
     const claim = () => event.preventDefault();
@@ -358,19 +409,26 @@ function FeedPageContent() {
     if (!target || loading || refreshing || pendingPass) return;
     if (leads.some((lead) => lead.id === target.passedId)) return;
     refocusAfterPass.current = null;
-    const cards = cardElements().filter((card) => card.dataset.leadId !== target.passedId);
+    const cards = cardsIn(listRef.current).filter((card) => card.dataset.leadId !== target.passedId);
     focusCard(cards.find((card) => card.dataset.leadId === target.nextId) ?? cards[0]);
   }, [leads, loading, refreshing, pendingPass]);
 
+  // It waits for the dossier that's covering it.
+  useEffect(() => {
+    if (!notice || dossierLead) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice, dossierLead]);
+
   // ── Page commands for the ⌘K palette ──
   const feedCommands = useMemo<Command[]>(() => {
-    const list: Command[] = VIEW_TABS.filter((tab) => tab.view !== view).map((tab) => ({
-      id: `feed-view-${tab.view}`,
+    const list: Command[] = FEED_VIEWS.filter((other) => other !== view).map((other) => ({
+      id: `feed-view-${other}`,
       group: "This page",
-      label: `Show ${tab.label}`,
-      icon: VIEW_ICONS[tab.view],
+      label: `Show ${TABS[other].label}`,
+      icon: TABS[other].icon,
       keywords: ["feed", "view", "tab"],
-      run: () => switchView(tab.view),
+      run: () => switchView(other),
     }));
     for (const option of SORT_OPTIONS) {
       if (option.value === sort) continue;
@@ -430,7 +488,7 @@ function FeedPageContent() {
   }, [view, sort, recFilter, hasFilters, switchView]);
   useRegisterCommands(feedCommands);
 
-  const viewNoun = view === "passed" ? "passed vehicles" : view === "watching" ? "watched opportunities" : "opportunities";
+  const tab = TABS[view];
 
   return (
     <div className="page" style={{ maxWidth: 1040 }}>
@@ -472,11 +530,11 @@ function FeedPageContent() {
         <SegmentedControl
           role="tabs"
           ariaLabel="Feed view"
-          segments={VIEW_TABS.map(({ view: value, label }) => ({ value, label }))}
+          segments={FEED_VIEWS.map((value) => ({ value, label: TABS[value].label }))}
           value={view}
           onChange={switchView}
         />
-        <div style={{ position: "relative", flex: "1 1 220px", minWidth: 180 }}>
+        <div style={{ position: "relative", flex: "1 1 200px", minWidth: 180 }}>
           <Search style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", width: 15, height: 15, color: "var(--label-tertiary)", pointerEvents: "none" }} />
           <input
             ref={searchRef}
@@ -484,7 +542,7 @@ function FeedPageContent() {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search make, model, trim, VIN…"
+            placeholder="Make, model or VIN"
             aria-label="Search opportunities"
             aria-keyshortcuts={shortcutsEnabled ? "/" : undefined}
             className="field"
@@ -521,8 +579,13 @@ function FeedPageContent() {
         </select>
       </div>
 
+      {/* Where a car went when it left this tab. An open dossier says so itself. */}
+      <Toast show={Boolean(notice) && !dossierLead}>
+        <span style={{ padding: "4px 8px 4px 0" }}>{notice}</span>
+      </Toast>
+
       {/* Undo after passing — a floating toast, not a layout-shifting bar */}
-      <Toast show={Boolean(lastPassed) && view !== "passed"}>
+      <Toast show={Boolean(lastPassed) && view !== "passed" && !notice}>
         {lastPassed && (
           <>
             <span>
@@ -614,33 +677,9 @@ function FeedPageContent() {
       {/* Empty state */}
       {!loading && !loadError && leads.length === 0 && (
         <EmptyState
-          icon={Radar}
-          title={
-            hasFilters
-              ? "Nothing matches these filters"
-              : view === "active"
-              ? "No opportunities yet"
-              : view === "watching"
-              ? "Not watching anything yet"
-              : "No passed vehicles"
-          }
-          body={
-            hasFilters ? (
-              "Try clearing the search or recommendation filter."
-            ) : view === "active" ? (
-              <>
-                Pull fresh listings from the{" "}
-                <Link href="/dashboard" style={{ color: "var(--tint-text)", fontWeight: 600, textDecoration: "none" }}>
-                  Pipeline
-                </Link>{" "}
-                page, or check the Passed tab to restore a vehicle.
-              </>
-            ) : view === "watching" ? (
-              "Click Watch on any opportunity to build your shortlist here."
-            ) : (
-              "Vehicles you pass on will collect here and can be restored to the feed."
-            )
-          }
+          icon={tab.icon}
+          title={hasFilters ? "Nothing matches these filters" : tab.emptyTitle}
+          body={hasFilters ? "Try clearing the search or recommendation filter." : tab.emptyBody}
         />
       )}
 
@@ -653,7 +692,7 @@ function FeedPageContent() {
             <span className="tabular" style={{ fontWeight: 600, color: "var(--label)" }}>
               {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, total)}
             </span>{" "}
-            of <span className="tabular" style={{ fontWeight: 600, color: "var(--label)" }}>{total}</span> {viewNoun}
+            of <span className="tabular" style={{ fontWeight: 600, color: "var(--label)" }}>{total}</span> {total === 1 ? tab.one : tab.many}
             {meta?.candidateSetCapped
               ? ` · ranked across the ${meta.assessedCount} newest of ${meta.matchingTotal} matching listings — not exhaustive`
               : ""}

@@ -149,6 +149,16 @@ describe("the demo's teammates", () => {
     expect((await readFeed()).leads.filter(({ assignedTo }) => !assignedTo).length).toBeGreaterThan(1);
   });
 
+  it("don't show up under My cars, which has the visitor's own", async () => {
+    const visitor = await createDemo();
+    as(visitor);
+    const { leads: mine, total } = await readFeed("?view=mine");
+    expect(mine.map(({ assignedTo }) => assignedTo)).toEqual([visitor.email, visitor.email]);
+    expect(total).toBe(2);
+    // Anything else falls back to the whole feed.
+    expect((await readFeed("?view=everyone")).total).toBe((await readFeed()).total);
+  });
+
   it("can be given a car, which the visitor can't take back", async () => {
     const visitor = await createDemo();
     as(visitor);

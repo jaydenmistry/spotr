@@ -99,7 +99,8 @@ export function SegmentedControl<T extends string>({
             style={{
               position: "relative",
               height: height - 6,
-              padding: size === "sm" ? "0 11px" : "0 14px",
+              // Less on phones narrower than 400px, so four segments still fit at 320px.
+              padding: `0 clamp(4px, 13vw - 38px, ${size === "sm" ? 11 : 14}px)`,
               borderRadius: 999,
               border: "none",
               background: "transparent",
