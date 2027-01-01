@@ -21,9 +21,12 @@ import LeadModal from "./LeadModal";
 // The whole dossier mounts here, which can take over a second on a busy machine.
 configure({ asyncUtilTimeout: 5000 });
 
+// Scores depend on how old a car is, so they'd change with the year.
+const NOW = new Date("2026-12-01T12:00:00Z");
+
 const lead = {
   id: "lead-1", vin: "WP0AB2A99LS000001", year: 2020, make: "Porsche", model: "911", miles: 18400, price: 121900, distanceMiles: 12,
-  city: "Duluth", state: "GA", source: "example-dealer.com", vdp_url: "https://example.com/car", photo_url: "https://example.com/car.jpg", stage: "New Leads", createdAt: new Date().toISOString(),
+  city: "Duluth", state: "GA", source: "example-dealer.com", vdp_url: "https://example.com/car", photo_url: "https://example.com/car.jpg", stage: "New Leads", createdAt: NOW.toISOString(),
 } as LeadRecord;
 /** Similar cars list for a lot less than this one asks. */
 const market = { low: 99000, mid: 104000, high: 109000, count: 18, source: "similar cars (all Carrera S) that dealers stopped listing in the last 90 days" };
@@ -33,11 +36,15 @@ const saved = () => getOpportunityAssessment(lead, DEFAULT_BUY_BOX);
 let buyBox: () => Promise<unknown>;
 let similar: () => Promise<unknown>;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   buyBox = async () => ({ data: { config: DEFAULT_BUY_BOX, persisted: true } });
   similar = async () => ({ data: { estimate: market, comparables, provider: "Marketcheck" } });
   (axios.get as Mock).mockImplementation((url: string) => (url === "/api/buybox" ? buyBox() : url === "/api/leads/comparables" ? similar() : Promise.resolve({ data: { activities: [] } })));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const recommendation = () => screen.getByText("Spotr heuristic recommendation").nextElementSibling!.textContent;
 
