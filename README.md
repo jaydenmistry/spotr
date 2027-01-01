@@ -15,16 +15,16 @@ A used-car manager spends a lot of their day scrolling listings and doing the sa
 - **Dossier.** One sheet per vehicle with the asking price, Spotr's estimated retail range, a recommended max offer, risk flags, follow-ups, and a full activity history.
 - **Pipeline.** A kanban board and a "needs attention" list for deals in progress, with overdue follow-ups pulled to the top.
 - **Inventory.** A searchable, filterable grid of everything that's been pulled in.
-- **Team.** An admin invites people with a link and makes each one a member or an admin, and resets a forgotten password the same way. There's a history of who changed what. Everyone works from the same cars, and you can see who's on each one. You can hand your own cars to a teammate, and an admin can move anyone's.
+- **Team.** An admin invites people with a link and makes each one a member or an admin, and resets a forgotten password the same way. There's a history of who changed what. Everyone works from the same cars, and you can see who's on each one or switch to just your own. You can hand your cars to a teammate, and an admin can move anyone's.
 - **Command palette.** Press ⌘K (or Ctrl+K) to jump anywhere or run an action, plus `g` shortcuts for navigation.
 
-![Opening the top car's dossier from the keyboard, checking its price against similar cars, then jumping to the pipeline with ⌘K and pulling more sample listings](docs/screenshots/demo.webp)
+![Opening the top car's dossier from the keyboard, checking its price against similar cars, handing it to a teammate, then jumping to the pipeline with ⌘K and pulling more sample listings](docs/screenshots/demo.webp)
 
 | Dark (default) | Light |
 | --- | --- |
 | ![Opportunity Feed in dark mode](docs/screenshots/feed-dark.webp) | ![Opportunity Feed in light mode](docs/screenshots/feed-light.webp) |
 
-These are from the demo, so the cars and prices are made up.
+These are from the demo, so the cars, prices and people are made up.
 
 ## Tech stack
 
@@ -65,7 +65,7 @@ Every dealership's cars, notes, offers and buy box live in their own workspace. 
 
 The tests put two dealerships in one real SQLite database and try every endpoint from the wrong side. There's also a test that fails if a route ever reaches for the unlimited client.
 
-The live demo runs on the same thing. Each visitor gets a workspace of their own filled with made-up cars, so they can change anything without affecting anyone else, and it deletes itself a day later.
+The live demo runs on the same thing. Each visitor gets a workspace of their own with made-up cars and two made-up teammates, so they can change anything without affecting anyone else, and it deletes itself a day later.
 
 ### One-time links that are hard to leak
 
@@ -109,7 +109,7 @@ The app runs as a single Docker container with SQLite on a mounted volume. That'
 ### Security that holds up
 
 - **Roles checked on the server.** Admin-only routes re-check the user's role in the database on every request, so editing the session cookie doesn't get you anything.
-- **Sessions that can be revoked.** Each user has a session version. Changing a password bumps it, which signs out every existing session on its next request. Idle sessions expire after 12 hours.
+- **Sessions that can be revoked.** Each user has a session version. Changing a password bumps it, which signs out every existing session on its next request. Idle sessions expire after 12 hours. If the check itself fails, like when the wifi drops or the database is busy, that doesn't count as signed out. The API doesn't answer until it works again, but the page stays where it is and keeps asking.
 - **Strict CSP.** The dashboard, login, invite and reset pages use a per-request nonce, so a script that wasn't sent by the server can't run. Marketing pages stay statically generated with a separate policy, and a test checks the two don't drift apart.
 - **Seller privacy.** Spotr only stores the seller info a buyer actually needs, error reports are scrubbed before they're sent, and listing photos load without sending a referrer to the dealer's site.
 
@@ -135,7 +135,7 @@ npm run test:inventory    # inventory page suite
 npm run build && npm run test:e2e:docker   # Playwright end-to-end and visual regression
 ```
 
-There are over 500 unit and component tests covering scoring, valuation, workspace isolation, invites and roles, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, inviting and removing a teammate, resetting a password, handing a car to a teammate, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. So does filling in a form or moving a slider before the page has finished loading, because each browser handles that a little differently. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and about 75 on the simulated slow phone, both measured on a machine without a GPU.
+There are over 600 unit and component tests covering scoring, valuation, workspace isolation, invites and roles, buy box matching, follow-ups, auth, CSP and the main pages. The Playwright suite runs real user flows (the landing page preview, the demo, requesting access, inviting and removing a teammate, resetting a password, handing a car to a teammate, losing the connection, opening a dossier, the command palette, feed shortcuts, the theme toggle, sign-in redirects, and a check for CSP violations) and compares screenshots of every page in dark, light and mobile against committed baselines. The landing page also gets tested in Safari's and Firefox's engines, since that's the page most people see first. So does filling in a form or moving a slider before the page has finished loading, because each browser handles that a little differently. It runs in the same Docker image locally and in CI, so the screenshots match pixel for pixel. In Lighthouse the live landing page scores 100 for accessibility, best practices and SEO. Performance is in the 90s on desktop and about 75 on the simulated slow phone, both measured on a machine without a GPU.
 
 ## Running locally
 
