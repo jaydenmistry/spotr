@@ -152,6 +152,8 @@ describe("an invite", () => {
 
   it("turns away addresses that can't use one", async () => {
     expect((await invite("not an email")).status).toBe(400);
+    // It would show up as one of the demo's people, by name.
+    expect((await invite("alex-12345678@demo.invalid")).status).toBe(400);
     expect((await invite("dee@north.example", "operator")).status).toBe(400);
     expect((await invite("cam@north.example")).status).toBe(409);
 
