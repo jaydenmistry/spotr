@@ -273,6 +273,39 @@ describe("Pipeline and who has each car", () => {
     expect(await row("Free Car")).toContain("nobody on it");
   });
 
+  it("My cars leaves only yours, in both views and in the numbers up top", async () => {
+    const user = userEvent.setup();
+    mockGets([
+      baseLead({ id: "yours", listingTitle: "Your Car", nextAction: "Call seller", nextActionAt: pastDue, assignedTo: "buyer@spotr.test" }),
+      baseLead({ id: "theirs", listingTitle: "Their Car", nextAction: "Call seller", nextActionAt: pastDue, assignedTo: "casey@spotr.test" }),
+      baseLead({ id: "nobody", listingTitle: "Free Car" }),
+    ]);
+    render(<DashboardPage />);
+    await screen.findByText("Their Car");
+    expect(statValue("Overdue")).toBe("2");
+    await user.click(screen.getByRole("button", { name: "My cars" }));
+    expect(screen.getByText("Your Car")).toBeTruthy();
+    expect(screen.queryByText(/Their Car|Free Car/)).toBeNull();
+    expect(statValue("Overdue")).toBe("1");
+    await user.click(screen.getByRole("tab", { name: "Board" }));
+    expect(screen.getByText("of 3 shown").previousSibling!.textContent).toBe("1");
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByText("Free Car")).toBeTruthy();
+  });
+
+  it("My cars says so when there aren't any, instead of that all is well", async () => {
+    const user = userEvent.setup();
+    mockGets([baseLead({ nextAction: "Call seller", nextActionAt: pastDue, assignedTo: "casey@spotr.test" })]);
+    render(<DashboardPage />);
+    await user.click(await screen.findByRole("button", { name: "My cars" }));
+    expect(screen.getByText("No cars assigned to you")).toBeTruthy();
+    expect(screen.queryByText("Nothing needs attention")).toBeNull();
+    // Filters that leave nothing don't speak for every car either.
+    await user.click(screen.getByRole("button", { name: "My cars" }));
+    await user.click(screen.getByRole("button", { name: "Watched" }));
+    expect(screen.getByText(/^Nothing that matches your filters/)).toBeTruthy();
+  });
+
   it("gives a car to a teammate from the dossier, and says who has it now", async () => {
     const user = userEvent.setup();
     mockGets([baseLead({ assignedTo: "buyer@spotr.test" })]);

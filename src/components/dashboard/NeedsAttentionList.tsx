@@ -51,6 +51,8 @@ export default function NeedsAttentionList({
   entries,
   now,
   you,
+  filtered = false,
+  noneMine = false,
   recommendationOf,
   onOpen,
   onCompleteNextAction,
@@ -60,6 +62,10 @@ export default function NeedsAttentionList({
   now?: Date;
   /** The viewer's email, so their own cars read as theirs. */
   you?: string | null;
+  /** Something's filtered out, so an empty list doesn't speak for every car. */
+  filtered?: boolean;
+  /** They asked for their own cars, and don't have any. */
+  noneMine?: boolean;
   recommendationOf: (lead: LeadRecord) => Recommendation | undefined;
   onOpen: (lead: LeadRecord) => void;
   onCompleteNextAction: (lead: LeadRecord) => void;
@@ -73,13 +79,21 @@ export default function NeedsAttentionList({
     showHeader: index === 0 || entries[index - 1].group !== entry.group,
   }));
 
+  if (noneMine) {
+    return <EmptyState icon={UserCheck} title="No cars assigned to you" body="Open a car and click Assign to me to start working it. Cars someone gives you show up here too." />;
+  }
+
   if (entries.length === 0) {
     return (
       <EmptyState
         icon={CheckCircle2}
         tone="var(--green)"
         title="Nothing needs attention"
-        body="No overdue or due-soon follow-ups, and every car someone's working has a next step. Switch to Board to keep working the pipeline."
+        body={
+          filtered
+            ? "Nothing that matches your filters is overdue, due soon or missing a next step."
+            : "No overdue or due-soon follow-ups, and every car someone's working has a next step. Switch to Board to keep working the pipeline."
+        }
       />
     );
   }

@@ -89,6 +89,7 @@ const bannerMotion = {
 
 export default function DashboardPage() {
   const viewer = useSession().data?.user;
+  const you = viewer?.email;
   const teammates = useTeammates(viewer);
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -210,7 +211,7 @@ export default function DashboardPage() {
 
   // baseOperationalLeads — every lead matching the user's explicit
   // NON-follow-up filters: search, make, price, explicit radius, projected
-  // movement, stage, recommendation, watched. Terminal/passed leads are still
+  // movement, stage, recommendation, mine, watched. Terminal/passed leads are still
   // in here; buildPipelineLeadSets owns that dimension. This is the single
   // root every Pipeline number descends from.
   const baseOperationalLeads = useMemo(() => {
@@ -230,10 +231,11 @@ export default function DashboardPage() {
       if (filters.recommendation !== "All" && assessmentMap.get(lead.id)?.recommendation !== filters.recommendation) {
         return false;
       }
+      if (filters.mineOnly && lead.assignedTo !== you) return false;
       if (filters.watchedOnly && !lead.watchedAt) return false;
       return true;
     });
-  }, [leads, filters, assessmentMap]);
+  }, [leads, filters, assessmentMap, you]);
 
   // active / overdue / dueSoon / visible, all derived from that one root.
   // Header stats read `active`, `overdue`, `dueSoon`; the control badge reads
@@ -569,7 +571,9 @@ export default function DashboardPage() {
         <NeedsAttentionList
           entries={attentionEntries}
           now={now}
-          you={viewer?.email}
+          you={you}
+          filtered={filtersActive}
+          noneMine={filters.mineOnly && !leads.some((lead) => lead.assignedTo === you)}
           recommendationOf={recommendationOf}
           onOpen={showDossier}
           onCompleteNextAction={completeNextAction}
@@ -579,7 +583,7 @@ export default function DashboardPage() {
         <KanbanBoard
           leads={visibleLeads}
           now={now}
-          you={viewer?.email}
+          you={you}
           recommendationOf={recommendationOf}
           onLeadClick={showDossier}
           onLeadUpdate={(updatedLeads) => {

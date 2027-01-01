@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, Eye, Search, SlidersHorizontal, X } from "lucide-react";
+import { CalendarClock, Eye, Search, SlidersHorizontal, UserCheck, X } from "lucide-react";
 import { MAKE_FILTER_OPTIONS, type MovementFilter } from "@/lib/vehicleAnalytics";
 import { STAGES } from "@/lib/stages";
 import type { Recommendation } from "@/lib/opportunity";
@@ -13,6 +13,8 @@ export interface PipelineFilterState {
   searchTerm: string;
   stage: string; // "All" or a STAGES value
   recommendation: RecommendationFilter;
+  /** Only the ones assigned to whoever's looking. */
+  mineOnly: boolean;
   watchedOnly: boolean;
   followUp: FollowUpFilter;
   makeFilter: string;
@@ -29,6 +31,7 @@ export const EMPTY_PIPELINE_FILTERS: PipelineFilterState = {
   searchTerm: "",
   stage: "All",
   recommendation: "All",
+  mineOnly: false,
   watchedOnly: false,
   followUp: "all",
   makeFilter: "All",
@@ -46,6 +49,7 @@ export function hasActiveFilters(f: PipelineFilterState): boolean {
     f.searchTerm.trim() !== "" ||
     f.stage !== "All" ||
     f.recommendation !== "All" ||
+    f.mineOnly ||
     f.watchedOnly ||
     f.followUp !== "all" ||
     f.makeFilter !== "All" ||
@@ -144,7 +148,7 @@ export default function PipelineControls({
     >
       {/* Primary row */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-        <div style={{ position: "relative", flex: "1 1 260px", minWidth: 200 }}>
+        <div style={{ position: "relative", flex: "1 1 220px", minWidth: 180 }}>
           <Search
             style={{
               position: "absolute",
@@ -162,7 +166,7 @@ export default function PipelineControls({
             type="text"
             aria-label="Search leads"
             style={{ ...inputStyle, paddingLeft: 34 }}
-            placeholder="Search make, model, year, VIN…"
+            placeholder="Make, model or VIN"
             value={filters.searchTerm}
             onChange={(e) => onChange({ searchTerm: e.target.value })}
           />
@@ -203,6 +207,16 @@ export default function PipelineControls({
             ))}
           </select>
         </label>
+
+        <button
+          type="button"
+          aria-pressed={filters.mineOnly}
+          onClick={() => onChange({ mineOnly: !filters.mineOnly })}
+          className="pressable" style={toggleStyle(filters.mineOnly)}
+        >
+          <UserCheck style={{ width: 13, height: 13 }} aria-hidden="true" />
+          My cars
+        </button>
 
         <button
           type="button"

@@ -53,8 +53,8 @@ export function buildAssessmentMap(
  * never silent.
  *
  * - `base`      — every lead matching the user's explicit NON-follow-up filters
- *                 (search, stage, recommendation, watched, make, price, explicit
- *                 radius). Terminal and passed leads are still included.
+ *                 (search, stage, recommendation, mine, watched, make, price,
+ *                 explicit radius). Terminal and passed leads are still included.
  * - `active`    — `base` minus terminal-stage and passed leads. This is the
  *                 "open pipeline" the operational header describes.
  * - `overdue`   — `active` whose follow-up status is overdue.
@@ -78,7 +78,7 @@ export type FollowUpScope = "all" | "overdue" | "due-soon";
 
 /**
  * Derives the five sets above from the already explicitly-filtered `base`.
- * Callers apply search/stage/recommendation/watched/make/price/radius first;
+ * Callers apply search/stage/recommendation/mine/watched/make/price/radius first;
  * this function owns only the follow-up and terminal/passed dimensions, so
  * that logic lives in exactly one place.
  */
