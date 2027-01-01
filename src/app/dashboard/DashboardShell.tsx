@@ -2,7 +2,7 @@
 
 import { useSession, signOut } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Crosshair, Inbox, LayoutGrid, LogOut, Package, Radar, Search, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -11,6 +11,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { DemoBanner } from "@/components/dashboard/DemoBanner";
 import { CommandPaletteProvider, useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { Kbd, usePaletteShortcutLabel } from "@/components/ui/Kbd";
+import { Toast } from "@/components/ui/Toast";
 import { spring } from "@/lib/motion";
 import { isOperatorOnlyPath } from "@/lib/roles";
 
@@ -54,7 +55,16 @@ function isActive(pathname: string, href: string) {
   return href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
 }
 
+/** Any longer than this, and it's not just a slow page. */
+const SLOW_MS = 6_000;
+
 function ShellSkeleton() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }} aria-busy="true" aria-label="Loading Spotr">
       <div
@@ -85,6 +95,9 @@ function ShellSkeleton() {
           </div>
         </div>
       </div>
+      <Toast show={slow}>
+        <span style={{ padding: "4px 8px 4px 0" }}>Still trying to reach Spotr…</span>
+      </Toast>
     </div>
   );
 }
@@ -397,12 +410,12 @@ export function DashboardShell({
   if (status === "loading") return <ShellSkeleton />;
 
   if (status === "authenticated") {
-    const operator = data?.user?.operator === true;
-    const demo = data?.user?.demo === true;
+    const { email, operator = false, demo = false } = data.user ?? {};
     return (
-      <CommandPaletteProvider isOperator={operator}>
+      // Someone else may sign in from another tab. The key starts the page over, so it never shows the last person's cars.
+      <CommandPaletteProvider key={email} isOperator={operator}>
         <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-          <Sidebar pathname={pathname} name={demo ? "Demo visitor" : data?.user?.email} operator={operator} />
+          <Sidebar pathname={pathname} name={demo ? "Demo visitor" : email} operator={operator} />
           <TabBar pathname={pathname} operator={operator} />
           <main className="app-main">
             <CompactTopBar />
